@@ -109,8 +109,8 @@ form{display:flex;gap:8px;margin:0}
     <p>Sem chave, o editor usa os comandos prontos. Com a chave grátis do Gemini, você escreve do seu jeito e a IA transforma em comandos com detalhes.</p>
     <label for="kKey">Chave da API do Gemini</label>
     <input type="password" id="kKey" placeholder="cola sua chave aqui" autocomplete="off">
-    <label for="kModel">Modelo</label>
-    <input type="text" id="kModel" value="gemini-2.5-flash">
+    <label for="kModel">Modelo (deixa “auto” que ele escolhe o melhor disponível)</label>
+    <input type="text" id="kModel" value="auto">
     <label class="chk"><input type="checkbox" id="kAll"> Mandar toda frase pra IA (mais detalhe, um pouco mais lento)</label>
     <div class="row">
       <button class="btn pri" id="kSave">Salvar</button>
@@ -504,7 +504,7 @@ function run(acoes){
 function undo(){if(!hist.length){say('Nada pra desfazer ainda','err');return}S=JSON.parse(hist.pop());applyAll();save();say('<b>↶</b> Desfeito','ok',true)}
 
 /* ---------- Gemini ---------- */
-let AI={key:'',model:'gemini-2.5-flash',sempre:false};
+let AI={key:'',model:'auto',sempre:false};
 try{AI={...AI,...JSON.parse(localStorage.getItem(AIKEY)||'{}')}}catch(e){}
 const SYS=`Você é o motor de um editor 3D comandado por texto em português do Brasil. Existe um boneco humano parado no centro de um mapa. Converta o pedido do usuário em ações JSON. Responda SÓ com JSON no formato {"acoes":[...],"resposta":"frase curta e casual em pt-BR"}.
 Ações possíveis (use só estas, campos opcionais podem ser omitidos):
@@ -532,16 +532,31 @@ function clean(a){if(!a||typeof a!=='object')return null;const n=(v,lo,hi)=>type
  case'ceu':return e(a.modo,ENUM.modo)?{tipo:'ceu',modo:a.modo}:null;case'neblina':return{tipo:'neblina',intensidade:n(a.intensidade,0,1)??0.6};case'vento':return{tipo:'vento',forca:n(a.forca,0,1)??0.6};
  case'roupa':return e(a.parte,ENUM.parte)&&c(a.cor)?{tipo:'roupa',parte:a.parte,cor:a.cor}:null;case'tamanho':return{tipo:'tamanho',escala:n(a.escala,0.4,2.5)??1};
  case'remover':return e(a.alvo,ENUM.alvo)?{tipo:'remover',alvo:a.alvo}:null;case'limpar':return{tipo:'limpar'}}return null}
-const okModel=m=>{m=String(m||'').trim().replace(/^models\//,'');return/^[a-z0-9][a-z0-9.\-]{2,60}$/i.test(m)&&/gemini|gemma/i.test(m)?m:'gemini-2.5-flash'};
-async function askGemini(text){
+const okModel=m=>{m=String(m||'').trim().replace(/^models\//,'');return/^[a-z0-9][a-z0-9.\-]{2,60}$/i.test(m)&&/gemini|gemma/i.test(m)?m:'auto'};
+const API='https://generativelanguage.googleapis.com/v1beta/';
+let autoModel=null;
+async function pickModel(force){
+ const m=okModel(AI.model);if(m!=='auto'&&!force)return m;if(autoModel&&!force)return autoModel;
+ const r=await fetch(API+'models?pageSize=200',{headers:{'x-goog-api-key':AI.key}});const j=await r.json();if(!r.ok)throw new Error(j?.error?.message||('erro '+r.status));
+ const ver=n=>parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||0);
+ const list=(j.models||[]).filter(x=>(x.supportedGenerationMethods||[]).includes('generateContent')).map(x=>x.name.replace(/^models\//,''))
+  .filter(n=>/^gemini-/.test(n)&&/flash/.test(n)&&!/image|tts|audio|live|embed|exp|thinking|robotics|computer/.test(n));
+ list.sort((a,b)=>ver(b)-ver(a)||(/preview/.test(a)-/preview/.test(b))||(/lite/.test(a)-/lite/.test(b)));
+ if(!list.length)throw new Error('nenhum modelo Gemini disponível pra essa chave');
+ autoModel=list[0];return autoModel}
+async function callGemini(model,text){
  const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),20000);
- try{const model=encodeURIComponent(okModel(AI.model));
-  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':AI.key},
+ try{const r=await fetch(API+'models/'+encodeURIComponent(model)+':generateContent',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':AI.key},
    body:JSON.stringify({systemInstruction:{parts:[{text:SYS}]},contents:[{role:'user',parts:[{text:'Estado atual da cena: '+JSON.stringify(S)+'\nPedido: '+text}]}],generationConfig:{responseMimeType:'application/json',temperature:0.4}})});
-  const j=await r.json();if(!r.ok)throw new Error(j?.error?.message||('erro '+r.status));
-  const txt=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');const o=JSON.parse(txt);
-  return{acoes:(Array.isArray(o.acoes)?o.acoes:[]).map(clean).filter(Boolean),resposta:typeof o.resposta==='string'?o.resposta.slice(0,240):''}}
+  const j=await r.json();if(!r.ok){const e=new Error(j?.error?.message||('erro '+r.status));e.status=r.status;throw e}return j}
  finally{clearTimeout(to)}}
+async function askGemini(text){
+ let model=await pickModel(),j;
+ try{j=await callGemini(model,text)}
+ catch(e){if(e.name==='AbortError'||!(e.status===404||e.status===400&&/model|available/i.test(e.message)||/no longer available|not found/i.test(e.message)))throw e;
+  model=await pickModel(true);AI.model='auto';try{localStorage.setItem(AIKEY,JSON.stringify(AI))}catch(_){}j=await callGemini(model,text)}
+ const txt=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');const o=JSON.parse(txt.replace(/^```(?:json)?\s*|\s*```$/g,''));
+ return{acoes:(Array.isArray(o.acoes)?o.acoes:[]).map(clean).filter(Boolean),resposta:typeof o.resposta==='string'?o.resposta.slice(0,240):'',model}}
 function aiBadge(busy){const b=$('#bAI');b.classList.toggle('on',!!AI.key);b.classList.toggle('busy',!!busy);$('#aiTxt').textContent=busy?'Pensando…':AI.key?'Gemini':'IA'}
 
 /* ---------- interface ---------- */
@@ -579,7 +594,7 @@ function storeAI(){AI={key:$('#kKey').value.trim(),model:okModel($('#kModel').va
 $('#kSave').addEventListener('click',()=>{storeAI();$('#sAI').classList.remove('open');say(AI.key?'IA ligada. Agora pode escrever do seu jeito.':'Sem chave: usando só os comandos prontos.','ok')});
 $('#kDel').addEventListener('click',()=>{$('#kKey').value='';storeAI();say('Chave apagada deste aparelho.','ok')});
 $('#kTest').addEventListener('click',async()=>{storeAI();if(!AI.key){say('Cola a chave primeiro','err');return}$('#sAI').classList.remove('open');aiBadge(true);
- try{const r=await askGemini('teste: responda só com acoes vazias e resposta "Gemini conectado"');aiBadge(false);say('<b>IA</b> '+esc(r.resposta||'Gemini conectado'),'ai',true)}
+ try{const r=await askGemini('teste: responda só com acoes vazias e resposta "Gemini conectado"');aiBadge(false);say('<b>IA</b> '+esc((r.resposta||'Gemini conectado')+' ('+r.model+')'),'ai',true)}
  catch(e){aiBadge(false);say('<b>Falhou:</b> '+esc(String(e.message||e).slice(0,160))+'. Se estiver na página do Claude, roda o arquivo pelo Acode.','err',true)}});
 
 /* ---------- start ---------- */
