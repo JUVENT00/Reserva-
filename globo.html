@@ -319,7 +319,7 @@ const verbsFor=T=>LIQ.has(T)?['beber','pescar','pegar']:PLANT.has(T)?['pegar','s
 const EM={o:'no',a:'na',os:'nos',as:'nas'},DE={o:'do',a:'da',os:'dos',as:'das'};
 const L=T=>TI[T]?TI[T].l:T,A=T=>TI[T]?TI[T].a+' '+TI[T].l:T,IA=k=>IT[k]?IT[k].a+' '+IT[k].l:k,IL=k=>IT[k]?IT[k].l:k;
 
-function keyFor(ag,v,T){const h=it=>ag.inv.includes(it);
+function keyFor(ag,v,T){const h=it=>ag.inv.some(INVL(it));
  if(v==='pescar'&&h('lanca'))return'pescar_lanca|'+T;
  if(v==='pegar'&&LIQ.has(T)){if(h('pote'))return'pegar_pote|'+T;if(h('pote_cru'))return'pegar_potemole|'+T}
  if(v==='pegar'&&T==='arvore'&&h('machado'))return'pegar_machado|'+T;
@@ -491,7 +491,7 @@ function itemVal(ag,item,w,depth){depth=depth||1;let v=0;const pr=pred(ag,'comer
  if(depth<3)for(const key in ag.br.E){if(!key.startsWith('juntar|'))continue;const[a,b]=key.split('|')[1].split('+');if(a!==item&&b!==item)continue;const p2=pred(ag,key);let mv=0;
   for(const m in p2.mk)mv+=p2.mk[m]*objVal(ag,m);for(const m in p2.items)if(m!==item)mv+=p2.items[m]*Math.max(toolVal(ag,m),wearVal(ag,m),depth<2?itemVal(ag,m,w,depth+1):0);v=Math.max(v,mv*.5)}
  v=Math.max(v,toolVal(ag,item),wearVal(ag,item));const cnt=ag.inv.filter(x=>x===item).length;return v/(1+cnt*.9)}
-function toolVal(ag,item){if(TECH.has(item)&&!RAW.has(item))return 2+ag.br.cur*1.5;if(item==='lanca'){if(ag.inv.includes('lanca'))return 0;const a=ag.br.E['pescar_lanca|mar'],b=ag.br.E['pescar|mar'];if(a&&b&&a.ok/a.n>b.ok/b.n+.15)return 10;return a?2:ag.br.cur*3}return 0}
+function toolVal(ag,item){if(TECH.has(item)&&!RAW.has(item))return 2+ag.br.cur*1.5;if(item==='lanca'){if(ag.inv.some(INVL('lanca')))return 0;const a=ag.br.E['pescar_lanca|mar'],b=ag.br.E['pescar|mar'];if(a&&b&&a.ok/a.n>b.ok/b.n+.15)return 10;return a?2:ag.br.cur*3}return 0}
 function wearVal(ag,item){if(!WEAR.has(item))return 0;for(const f of['frio','calor']){if(relief(ag,f)==='veste:'+item)return ag.veste===item?2:ag.feel===f?22:riskSoon(ag,f)?10:3}
  if(ag.feel&&!relief(ag,ag.feel)){const F=ag.br.F[ag.feel];const n=F&&F.near['veste:'+item]?F.near['veste:'+item][1]:0;if(n<12&&!ag.br.E['vestir|'+item])return 4*ag.br.cur}return 0}
 function feelOf(ag){return zAg(ag)===2?'frio':'calor'}
@@ -678,7 +678,7 @@ function interact(ag,v,d,out){const i=d==='aqui'?idx(ag.x,ag.y):idx(ag.x+DIRS[d]
  if(!inb(ix(i),iy(i)))return{ok:false};const T=perc(i),obj=W.obj[i],o=O0(),r=Math.random(),per=period(),S=season(dayN()).s;let txt='',cause='',key=v+'|'+T;
  ag.pose='use';ag.poseT=performance.now();
  if(v==='beber'){if(T==='mar'){o.ds=-12;o.dv=-3;txt='eca, salgada! a sede piorou';cause='água do mar'}else if(T==='nascente'||T==='lago'){o.ds=42;txt=pick(['glub glub... água doce!','que água geladinha!']);burst(i,'#bfe6ff',8)}else txt=T==='nascente_seca'?'secou... só tem lama':'não tem o que beber aí'}
- else if(v==='pescar'){const lanca=ag.inv.includes('lanca');if(lanca)key='pescar_lanca|'+T;let p=T==='mar'?[.32,.14,.06][per]:T==='lago'?.12:0;if(T==='mar'&&cardume(zAg(ag)))p*=1.8;if(lanca)p=Math.min(.85,p*2.6);
+ else if(v==='pescar'){const lanca=ag.inv.some(INVL('lanca'));if(lanca)key='pescar_lanca|'+T;let p=T==='mar'?[.32,.14,.06][per]:T==='lago'?.12:0;if(T==='mar'&&cardume(zAg(ag)))p*=1.8;if(lanca)p=Math.min(.85,p*2.6);
   if(r<p){o.item='peixe';txt=lanca?'🎣 espetei um peixe com a lança!':'🎣 peguei um peixe com a mão!';burst(i,'#cfefff',10)}else txt=pick(['nada... o peixe escapou','só molhei a mão','nada mordeu'])}
  else if(v==='sacudir'){if(T==='coqueiro_coco'){obj.coco--;if(obj.coco<=0){obj.at=G.tick+regrow(360,S)}o.item='coco';txt='🥥 caiu um coco!'}
   else if(T==='arvore'){if(r<.5){o.item='galho';txt='caiu um galho'}else txt='só caiu folha'}
@@ -699,12 +699,12 @@ function interact(ag,v,d,out){const i=d==='aqui'?idx(ag.x,ag.y):idx(ag.x+DIRS[d]
   case'pedra':txt='pesada demais, nem mexe';break;
   case'capim':obj.fr=0;obj.at=G.tick+regrow(240,S);o.item='fibra';txt='arranquei um punhado de capim. fibra comprida';break;
   case'folhagem':obj.fr=0;obj.at=G.tick+regrow(300,S);o.item='folha';txt='arranquei uma folha enorme';break;
-  case'arvore':if(ag.inv.includes('machado')){if(r<.7){o.item='tora';txt='🪓 bati o machado... caiu uma TORA de madeira!';burst(i,'#c8955a',10)}else txt='o machado escorregou na casca'}else if(r<.4){o.item='casca';txt='arranquei um pedaço de casca da árvore'}else txt='a casca não soltou';break;
+  case'arvore':if(ag.inv.some(INVL('machado'))){if(r<.7){o.item='tora';txt='🪓 bati o machado... caiu uma TORA de madeira!';burst(i,'#c8955a',10)}else txt='o machado escorregou na casca'}else if(r<.4){o.item='casca';txt='arranquei um pedaço de casca da árvore'}else txt='a casca não soltou';break;
   case'coqueiro':case'coqueiro_coco':if(r<.3){o.item='folha';txt='puxei uma folha do coqueiro'}else txt='não alcancei nada';break;
   case'trigo':obj.fr=0;obj.at=G.tick+regrow(260,S);o.item='graos';txt='arranquei as espigas... uns grãozinhos duros';break;
   case'barreiro':o.item='barro';txt='afundei a mão... saiu um bolo de barro mole';break;
   case'plantio':W.obj[i]=null;o.item='graos';txt='cavei e achei os grãos de volta';break;
-  case'veio':if(ag.inv.includes('lasca')){if(r<.45){o.item='minerio';txt='raspei com a pedra afiada... soltou um pedaço pesado e brilhante';burst(i,'#ffe7a0',8)}else txt='só arranhou'}else txt='duro demais, a unha nem risca';break;
+  case'veio':if(ag.inv.some(INVL('lasca'))){if(r<.45){o.item='minerio';txt='raspei com a pedra afiada... soltou um pedaço pesado e brilhante';burst(i,'#ffe7a0',8)}else txt='só arranhou'}else txt='duro demais, a unha nem risca';break;
   case'muda':txt='é só um broto, arrancar ia matar';break;
   case'monte_areia':case'veio_cobre':case'cristal':txt=pegarNovo(ag,T,r,o);break;
   default:txt='não deu pra pegar nada'}}
@@ -743,6 +743,7 @@ function craft(ag,a,b,out){const need=[a,b];const inv=ag.inv.slice();for(const x
  else if(pair[0]==='tora'&&pair[1]==='tora'){if(r<.5){const t=freeAround(ag);if(t>=0){take(['tora','tora']);W.obj[t]={t:'casa',life:DAY*20};o.mk='casa';txt='empilhei as toras... uma CASA de madeira!';burst(t,'#c8955a',16)}else txt='sem espaço do lado'}else txt='as toras rolaram'}
  else if(pair[0]==='pote_cru'&&pair[1]==='pote_cru'){txt='os potes moles grudaram e amassaram'}
  else if(RCP[pair.join('+')])txt=RCP[pair.join('+')](ag,r,take,o);
+ if(!o.got&&!o.mk&&txt==='nada aconteceu')invTry(ag,pair);
  if(o.got){ag.inv.push(o.got);o.item=o.got}
  const rr=res(ag,key,{...o,item:null},txt,out,'');if(o.got){rr.item=o.got;rr.$out={...rr.$out,item:o.got};rr.ok=true}return rr}
 function wear(ag,it,out){if(!ag.inv.includes(it)){out.push({c:'o-bad',t:`✗ não tenho ${IA(it)||it} na mão`});return{ok:false}}ag.pose='use';ag.poseT=performance.now();const o=O0();let txt;
@@ -1406,7 +1407,7 @@ const RCP={
  'celular+tabua_escrita':(ag,r,take,o)=>{if(r<.3){take(['celular','tabua_escrita']);const s=rcpMk(ag,o,'ia','🤖 mostrei os riscos da tábua pra caixinha... ela APRENDEU. Agora ela responde sozinha!','#8ff');if(o.mk)toast(`🤖 ${ag.p.short} fez uma caixa que responde!`,ag.p.col);return s}return'a caixinha piscou e não entendeu'}};
 /* pegar das fontes novas */
 function pegarNovo(ag,T,r,o){if(T==='monte_areia'){o.item='areia';return'peguei um punhado de areia fina'}
- const has=ag.inv.includes('lasca');if(!has)return'duro demais, a unha nem risca';
+ const has=ag.inv.some(INVL('lasca'));if(!has)return'duro demais, a unha nem risca';
  if(T==='veio_cobre'){if(r<.45){o.item='cobre';burst(idx(ag.x,ag.y),'#6fd39a',8);return'raspei com a pedra afiada... soltou um pedaço verde'}return'só arranhou'}
  if(T==='cristal'){if(r<.35){o.item='quartzo';burst(idx(ag.x,ag.y),'#bfe0ff',8);return'bati com a pedra afiada... soltou um cristal transparente'}return'escorregou no liso'}return'não deu pra pegar nada'}
 /* mundos antigos não têm as pedras novas: coloca umas poucas, longe e espalhadas */
@@ -1414,8 +1415,8 @@ function ensureSources(){const has=t=>W.tiles[1].some(i=>W.obj[i]&&W.obj[i].t===
  const put=(T,n,cond)=>{if(has(T))return;const c=W.tiles[1].filter(i=>freeGround(i,1)&&cond(i));for(let k=0;k<n&&c.length;k++){const j=(R()*c.length)|0;W.obj[c[j]]={t:T};c.splice(j,1)}};
  put('monte_areia',4,i=>W.ter[i]===SAND&&zoneOf(i)!==2);put('veio_cobre',3,i=>W.ter[i]!==SAND&&zoneOf(i)===3);put('cristal',3,i=>W.ter[i]!==SAND&&zoneOf(i)===2)}
 /* ---- guardar e voltar ---- */
-function famPack(){return{n:FAM.n,nv:FAM.nv||0,kids:FAM.kids,lastBirth:FAM.lastBirth,era:FAM.era,firsts:FAM.firsts}}
-function famLoad(f){if(!f||typeof f!=='object')return;FAM.n=Math.max(0,+f.n|0);FAM.nv=+f.nv|0;FAM.lastBirth=+f.lastBirth||-1e9;FAM.era=clamp(+f.era|0,0,ERAS.length-1);FAM.firsts=f.firsts&&typeof f.firsts==='object'?f.firsts:{};
+function famPack(){return{inv:invPack(),n:FAM.n,nv:FAM.nv||0,kids:FAM.kids,lastBirth:FAM.lastBirth,era:FAM.era,firsts:FAM.firsts}}
+function famLoad(f){if(!f||typeof f!=='object')return;invLoad(f.inv);FAM.n=Math.max(0,+f.n|0);FAM.nv=+f.nv|0;FAM.lastBirth=+f.lastBirth||-1e9;FAM.era=clamp(+f.era|0,0,ERAS.length-1);FAM.firsts=f.firsts&&typeof f.firsts==='object'?f.firsts:{};
  FAM.kids=[];for(const r of Array.isArray(f.kids)?f.kids:[]){if(!r||typeof r!=='object'||!r.look||typeof r.look!=='object')continue;
   const rec={id:String(r.id),name:String(r.name||'?').slice(0,20).replace(/[<>&"'`]/g,''),fem:!!r.fem,born:+r.born||0,mom:'aurora',dad:'max',col:/^#[0-9a-f]{6}$/i.test(r.col)?r.col:'#ffffff',cur:+r.cur||.9,risk:+r.risk||1.5,st:['bebe','crianca','adulto'].includes(r.st)?r.st:'bebe',
    look:{fem:r.look.fem?1:0,skin:/^#[0-9a-f]{6}$/i.test(r.look.skin)?r.look.skin:'#d9a27a',hair:/^#[0-9a-f]{6}$/i.test(r.look.hair)?r.look.hair:'#3b2616',hs:clamp(+r.look.hs|0,0,5),beard:r.look.beard?1:0,cloth:/^#[0-9a-f]{6}$/i.test(r.look.cloth)?r.look.cloth:'#6a8aa8',eye:/^#[0-9a-f]{6}$/i.test(r.look.eye)?r.look.eye:'#1b1222'}};
@@ -1427,6 +1428,53 @@ let famSig='';
 function famUI(){const el=$('fam');if(!el)return;const ks=AGS.filter(a=>a&&a.p.kid);el.style.display=ks.length?'':'none';const sig=ks.map(a=>a.id+stage(a)+clothEra()).join(',');if(sig===famSig)return;famSig=sig;
  el.innerHTML=ks.map(a=>`<button class="kc" data-id="${a.id}" style="border-color:${a.p.col}" title="${a.p.name} · ${ST_NM[stage(a)]}"><img src="${portraitOfId(a.id)}" alt=""><span style="color:${a.p.col}">${a.p.short}</span></button>`).join('')}
 {const el=$('fam');if(el)el.addEventListener('click',e=>{const b=e.target.closest('.kc');if(!b)return;const a=agById(b.dataset.id);if(a)focus(a)})}
+
+/* ============ INVENÇÕES: eles inventam coisas novas (com o Groq) ============ */
+const INVD={};const INV={list:[],asked:{},busy:false};const INVCAP=40;
+const INV_LIKE={cortar:'machado',quebrar:'lasca',pescar:'lanca',vestir:'',abrigo:''};
+const INV_EMO={cortar:'🪓',quebrar:'🔨',pescar:'🎣',vestir:'👕',abrigo:'⛺'};
+const INVL=k=>it=>it===k||(!!INVD[it]&&INVD[it].like===k);
+function invClean(x){return String(x||'').normalize('NFC').replace(/[^A-Za-zÀ-ÿ' -]/g,'').replace(/\s+/g,' ').trim().toLowerCase().slice(0,24)}
+function invEmo(e,faz){const g=Array.from(String(e||'')).slice(0,2).join('');return/\p{Extended_Pictographic}/u.test(g)&&!/[<>&"'`]/.test(g)?g:INV_EMO[faz]}
+function invReg(d){if(!d||typeof d.id!=='string'||!/^inv\d{1,3}$/.test(d.id)||!INV_EMO[d.faz]||!Array.isArray(d.pair)||d.pair.length!==2)return false;
+ const id=d.id,name=invClean(d.name)||'coisa nova',a=/a$/.test(name.split(' ')[0])?'a':'o',pk=d.pair.slice().sort().join('+');
+ if(!d.pair.every(x=>IT[x]))return false;
+ IT[id]={l:name,a};IEMO[id]=invEmo(d.emo,d.faz);INVD[id]={like:INV_LIKE[d.faz],faz:d.faz,name,pair:pk};
+ if(d.faz==='vestir'){ROUPA[id]={q:8,calor:2,dur:3200};WEAR.add(id)}
+ if(d.faz!=='abrigo')KEEP.add(id);
+ const[pa,pb]=pk.split('+');
+ RCP[pk]=d.faz==='abrigo'
+  ?(ag,r,take,o)=>{if(r>=.75&&!INVD[id].first)return'não parou em pé dessa vez';const t=freeAround(ag);if(t<0)return'sem espaço do lado';INVD[id].first=false;take([pa,pb]);W.obj[t]={t:'cabana',life:DAY*6};o.mk='cabana';burst(t,'#c8e07a',14);return`montei ${a==='a'?'uma':'um'} ${name}`}
+  :(ag,r,take,o)=>{if(r>=.8&&!INVD[id].first)return'não encaixou dessa vez';INVD[id].first=false;take([pa,pb]);o.got=id;return`fiz ${a==='a'?'uma':'um'} ${name}`};
+ return true}
+function invPack(){return{list:INV.list,asked:INV.asked}}
+function invLoad(v){if(!v||typeof v!=='object')return;INV.list=[];const L=Array.isArray(v.list)?v.list.slice(0,INVCAP):[];
+ for(const d of L)if(invReg(d))INV.list.push({id:d.id,name:INVD[d.id].name,emo:IEMO[d.id],faz:d.faz,pair:INVD[d.id].pair.split('+'),by:String(d.by||'').slice(0,20),day:+d.day||0});
+ if(v.asked&&typeof v.asked==='object')for(const k in v.asked)if(/^[a-z_0-9]+\+[a-z_0-9]+$/.test(k))INV.asked[k]=1}
+function invTry(ag,pair){try{
+ if((typeof VIEW!=='undefined'&&VIEW)||INV.busy||!ag||!ag.alive||INV.list.length>=INVCAP)return;
+ const pk=pair.slice().sort().join('+');if(INV.asked[pk]||RCP[pk])return;
+ if(ag.p.kid&&stage(ag)==='bebe')return;
+ if(!hasKey('groq')||!apiFree('groq'))return;
+ INV.asked[pk]=1;INV.busy=true;
+ const ap=API.groq;apiFill('groq');ap.tok-=1;ap.last=Date.now();ap.n++;apiSave();
+ const L=x=>IT[x]?IT[x].l:x,feitos=INV.list.map(d=>d.name);
+ const pr=`Você é ${ag.p.name}, uma das primeiras pessoas do mundo. Você vive num mundo selvagem com a sua família. Não existe loja, fábrica nem ferramenta pronta: tudo que existe foi vocês que fizeram${feitos.length?' (vocês já inventaram: '+feitos.join(', ')+')':''}. Agora você está segurando ${L(pair[0])} numa mão e ${L(pair[1])} na outra, e tentou juntar uma coisa com a outra. Pensa como um humano de verdade que nunca viu isso antes: dá pra fazer alguma coisa útil juntando essas duas coisas, do jeito que elas são? Se não fizer sentido, responda faz "nada". Se der, invente o objeto e dê um nome do seu jeito. O que ele faz tem que ser UM destes: "cortar" (corta árvore e tira madeira), "quebrar" (arranca pedaços de rochas e veios de pedra), "pescar" (pega peixe na água), "vestir" (vai no corpo e protege do frio e do calor), "abrigo" (fica no chão e protege da chuva e do frio). Responda só com JSON: {"objeto":"nome curto, até 3 palavras","emoji":"um emoji","faz":"cortar|quebrar|pescar|vestir|abrigo|nada","pensamento":"uma frase curta em primeira pessoa"}`;
+ groqCall(pr).then(txt=>{INV.busy=false;if(API.groq.why){API.groq.why='';apiSave()}let o;try{o=JSON.parse(String(txt).replace(/^```(json)?|```$/g,'').trim())}catch(e){const m=String(txt).match(/\{[\s\S]*\}/);try{o=m?JSON.parse(m[0]):{}}catch(e2){o={}}}
+  const faz=String(o.faz||'').toLowerCase().trim(),th=String(o.pensamento||'').replace(/[<>`]/g,'').replace(/\n/g,' ').slice(0,140);
+  if(!INV_EMO[faz]){if(th)diary(ag,`Tentei juntar ${L(pair[0])} com ${L(pair[1])}. ${th}`,'');save();return}
+  const name=invClean(o.objeto||o.nome);if(!name||Object.values(IT).some(t=>t.l===name))return;
+  const d={id:'inv'+(INV.list.length+1),name,emo:o.emoji,faz,pair:pk.split('+'),by:ag.p.short,day:dayN()};
+  if(!invReg(d))return;INVD[d.id].first=true;INV.list.push({...d,emo:IEMO[d.id]});FAM.nv=(FAM.nv||0)+1;
+  const art=IT[d.id].a==='a'?'uma':'um';
+  diary(ag,`💡 Inventei ${art} ${name}! ${th}`,'new');logLines(ag,[{c:'o-new',t:`💡 inventei: ${IEMO[d.id]} ${name}`}]);
+  for(const q of AGS)if(q&&q!==ag&&q.alive&&stage(q)==='adulto'&&distAg(q,ag)<=6)diary(q,`${ag.p.short} inventou ${art} ${name}.`,'new');
+  toast(`💡 ${ag.p.short} inventou ${art} ${name}!`,ag.p.col);floatText(idx(ag.x,ag.y),IEMO[d.id]+' '+name,'#fff3a0');
+  if(ag.alive&&pair.every((x,k)=>ag.inv.filter(y=>y===x).length>=(pair[0]===pair[1]?2:1))){const out=[];const rr=craft(ag,pair[0],pair[1],out);if(rr&&rr.ok)logLines(ag,out)}
+  save()})
+ .catch(e=>{INV.busy=false;delete INV.asked[pk];if(!e||!e.status&&!e.message)return;apiFail('groq',e)})
+}catch(e){INV.busy=false}}
+function invUI(){}
 
 /* ============ SPRITES ============ */
 function mk(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
@@ -1835,7 +1883,7 @@ eraUI();famUI();syncCfg();updCards();nvStart();velUI();
 if(!D0&&!VIEW)showWelcome();
 if(!store)toast('⚠ este lugar não deixa salvar: a memória some ao fechar');
 window.GLOBO={get FOC(){return FOC},focus,get AGS(){return AGS},W,G,BR,FAM,cam,render,cmd:cmd2d};
-window.__globo={G,W,BR,FAM,PERS,RCP,babyTick,famTick,newKid,stage,teach,eraCheck,ensureSources,personFrame,get AGS(){return AGS},SET,NV,worldTick,agentTick,decide,runCode,genWorld,bring,snapshot,load,save,islandSave,brainFrom,freshStart,closeWelcome,showWelcome,get PAUSE(){return PAUSE},season,weather,temp,zoneOf,perc,facts,KEY,IKEY,keyFor,acao,record,nvParse,applyFull,render,cam,tapAt,focus};
+window.__globo={__ev:s=>eval(s),G,W,BR,FAM,PERS,RCP,babyTick,famTick,newKid,stage,teach,eraCheck,ensureSources,personFrame,get AGS(){return AGS},SET,NV,worldTick,agentTick,decide,runCode,genWorld,bring,snapshot,load,save,islandSave,brainFrom,freshStart,closeWelcome,showWelcome,get PAUSE(){return PAUSE},season,weather,temp,zoneOf,perc,facts,KEY,IKEY,keyFor,acao,record,nvParse,applyFull,render,cam,tapAt,focus};
 let nextTick=performance.now()+400,lastF=0,lastUI=0,lastSave=0,lastMem=0;
 function frame(t){requestAnimationFrame(frame);
  let n=0;if(VIEW)viewStep(t);else if(!PAUSE){const sp=spd(),stp=TICK/sp,cap=Math.max(3,sp*2);while(t>=nextTick&&n<cap){worldTick();for(const a of AGS)agentTick(a);if(NV.dono)nvSample();nextTick+=stp;n++}if(t-nextTick>5000)nextTick=t+stp}
