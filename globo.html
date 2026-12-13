@@ -1191,9 +1191,9 @@ function nvSample(){for(const a of AGS){const id=a.id,L=NV.samp[id]||(NV.samp[id
  L.push(s);while(L.length>12+spd()*5)L.shift()}}
 function nvSend(str){for(const c of NV.conns){try{if(c.open)c.send(str);else NV.conns.delete(c)}catch(e){NV.conns.delete(c)}}}
 function nvPush(t){NV.nextPush=t+2000;if(!NV.conns.size)return;
- const full=NV.needFull||!NV.base||NV.seed!==G.seed||t-NV.lastFull>120000||AGS.some(a=>(a.edN||0)<(NV.sent[a.id]||[0,0])[0])||NV.famN!==FAM.n;
+ const full=NV.needFull||!NV.base||NV.seed!==G.seed||t-NV.lastFull>120000||AGS.some(a=>(a.edN||0)<(NV.sent[a.id]||[0,0])[0])||NV.famN!==FAM.n+'.'+(FAM.nv||0);
  try{if(full){NV.needFull=false;NV.pk=[-1,-1];NV.cv++;NV.base=W.obj.map(o=>JSON.stringify(o===undefined?null:o));NV.sent={};for(const a of AGS)NV.sent[a.id]=[a.edN||0,a.edN||0];
-   NV.seed=G.seed;NV.lastFull=t;NV.famN=FAM.n;nvSend('F'+JSON.stringify({v:1,cv:NV.cv,seed:G.seed,tick:G.tick,sp:spd(),brain:SET.brain,BR,ag:AGS.map(nvAgFull),obj:W.obj,resp:W.resp,fam:famPack()}))}
+   NV.seed=G.seed;NV.lastFull=t;NV.famN=FAM.n+'.'+(FAM.nv||0);nvSend('F'+JSON.stringify({v:1,cv:NV.cv,seed:G.seed,tick:G.tick,sp:spd(),brain:SET.brain,BR,ag:AGS.map(nvAgFull),obj:W.obj,resp:W.resp,fam:famPack()}))}
   const od={};for(let i=0;i<N;i++){const o=W.obj[i]===undefined?null:W.obj[i];if(JSON.stringify(o)!==NV.base[i])od[i]=o}
   const ed={};for(const a of AGS){const n=a.edN||0,S=NV.sent[a.id]||(NV.sent[a.id]=[0,0]),from=Math.min(S[1],n),L=a.edLines||[];const k=Math.min(L.length,40,Math.max(0,n-from));ed[a.id]={n,L:k?L.slice(-k):[]};S[1]=S[0];S[0]=n}
   const SS={},FL=['d','p','v','c','a','r','al','b','g','th','inv','ve','fe','pl','bn'];
@@ -1287,9 +1287,7 @@ function setVel(v){if(VIEW){toast('quem escolhe a velocidade é o tablet');retur
 $('vel').onclick=()=>{if(VIEW){toast('quem escolhe a velocidade é o tablet');return}const i=SPEEDS.indexOf(spd());setVel(SPEEDS[(i+1)%SPEEDS.length])};
 /* ============ FAMÍLIA: filhos, crescer, eras (ninguém ensina nada: é tudo descoberto) ============ */
 const KIDCAP=30;
-const NOMES_F=['Luna','Iara','Maya','Lia','Nina','Jade','Cora','Ayla','Mel','Bia','Zoe','Lis','Ana','Eva','Tainá','Clara','Rosa','Sol','Íris','Duda','Kira','Nara'];
-const NOMES_M=['Theo','Davi','Noah','Caio','Enzo','Ravi','Leo','Tom','Bento','Gael','Iuri','Raul','Otto','Kauã','Lucas','Pedro','Rui','Ian','Bruno','Tito','Joca','Dante'];
-const FAM={n:0,kids:[],lastBirth:-1e9,era:0,firsts:{}};
+const FAM={n:0,nv:0,kids:[],lastBirth:-1e9,era:0,firsts:{}};
 const LOOK={aurora:{fem:1,skin:'#f1c29b',hair:'#d0612c',hs:1,cloth:'#c8587e',eye:'#2a5a3a'},max:{fem:0,skin:'#c98d66',hair:'#3b2616',hs:0,beard:1,cloth:'#3f7fbf',eye:'#2a1a10'}};
 PERS.aurora.look=LOOK.aurora;PERS.max.look=LOOK.max;
 const ageD=a=>{const r=a.p.kidRec;return r?(G.tick-r.born)/DAY:99};
@@ -1299,8 +1297,8 @@ const ST_NM={bebe:'bebê',crianca:'criança',adulto:'adulto'};
 function spotNear(c,R){for(let r=0;r<=R;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const x=ix(c)+dx,y=iy(c)+dy;if(!inb(x,y))continue;const i=idx(x,y);if(walkable(i)&&W.isl[i]===1)return i}return W.spawn.aurora}
 function regKid(r){if(!r||typeof r.id!=='string'||!/^k\d{1,3}$/.test(r.id))return false;
  if(!PERS[r.id])PERS[r.id]={id:r.id,name:r.name,short:r.name,isl:1,fem:!!r.fem,cur:+r.cur||.9,risk:+r.risk||1.5,col:r.col,other:r.mom,kid:1,kidRec:r,look:r.look};
- else PERS[r.id].kidRec=r;
- const T='p_'+r.id;if(!TI[T]){TI[T]={l:r.name,a:r.fem?'a':'o'};TID[T]=TL.length;TL.push(T)}
+ else{PERS[r.id].kidRec=r;PERS[r.id].name=PERS[r.id].short=r.name}
+ const T='p_'+r.id;if(!TI[T]){TI[T]={l:r.name,a:r.fem?'a':'o'};TID[T]=TL.length;TL.push(T)}else TI[T].l=r.name;
  W.spawn[r.id]=spotNear(W.abrigo!==undefined?W.abrigo:W.spawn.aurora,3);return true}
 const hsl2hex=(h,s,l)=>{s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return'#'+[f(0),f(8),f(4)].map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('')};
 const mixHex=(a,b,t)=>{const A=hexRGB(a),B=hexRGB(b);return'#'+A.map((v,i)=>Math.round(lerp(v,B[i],t)).toString(16).padStart(2,'0')).join('')};
@@ -1321,16 +1319,45 @@ function babyTick(ag){if(!ag.p.kid||stage(ag)!=='bebe')return false;
  ag.descanso=85;upkeep(ag);see(ag);if(ag.vida<=0){die(ag);return true}
  ag.icon=ag.pose==='sleep'?'💤':ag.comida<30||ag.agua<30?'🍼':ag.feel==='frio'?'🥶':'👶';
  ag.think=ag.pose==='sleep'?'zzz...':cg?(ag.comida<30?'*chora com fome*':`*olhando ${cg.p.fem?'a':'o'} ${cg.p.short}*`):'*chora*';return true}
-function newKid(A,M){const fem=Math.random()<.5;const used=new Set(FAM.kids.map(k=>k.name));const L=(fem?NOMES_F:NOMES_M).filter(n=>!used.has(n));const name=L.length?pick(L):(fem?'Menina ':'Menino ')+(FAM.n+1);
+function newKid(A,M){const fem=Math.random()<.5;const name='Bebê';
  const la=A.p.look,lm=M.p.look,hc=Math.random();
  const look={fem:fem?1:0,skin:mixHex(la.skin,lm.skin,.2+Math.random()*.6),hair:hc<.4?la.hair:hc<.8?lm.hair:mixHex(la.hair,lm.hair,.5),hs:fem?pick([1,1,2,3,4,0]):pick([0,0,5,3]),beard:!fem&&Math.random()<.5?1:0,
   cloth:hsl2hex((Math.random()*360)|0,45+Math.random()*25,45+Math.random()*12),eye:Math.random()<.5?la.eye:lm.eye};
  const col=hsl2hex((Math.random()*360)|0,80,78);const ba=BR[A.id],bm=BR[M.id];
  const rec={id:'k'+(++FAM.n),name,fem,born:G.tick,mom:A.id,dad:M.id,look,col,cur:clamp((ba.cur+bm.cur)/2*(.95+Math.random()*.4),.5,1.4),risk:clamp((ba.risk+bm.risk)/2*(.85+Math.random()*.3),1,2.6),st:'bebe'};
  regKid(rec);FAM.kids.push(rec);BR[rec.id]=freshBrain(rec.id);const a=newAgent(rec.id);a.x=A.x;a.y=A.y;a.px=a.x;a.py=a.y;a.comida=85;a.agua=85;a.pendOut=[];AGS.push(a);see(a);
- const fo=fem?'a':'o';diary(A,`Nasceu ${fo} ${name}! Agora a gente tem ${FAM.kids.length} filho${FAM.kids.length>1?'s':''}.`,'new');diary(M,`Nasceu ${fo} ${name}. É pequenininh${fo} e não sabe nada.`,'new');
- logLines(a,[{c:'o-sys',t:`⚡ ${name} nasceu. Não sabe nada do mundo. Vai aprender olhando.`}]);logLines(A,[{c:'o-new',t:`★ nasceu ${fo} ${name}`}]);
- burst(idx(A.x,A.y),'#ffd0ea',18);floatText(idx(A.x,A.y),'👶 '+name,'#ffd0ea');toast(`👶 Nasceu ${fo} ${name}!`,col);FAM.lastBirth=G.tick;famUI();save();return a}
+ const fo=fem?'a':'o',um=fem?'uma menina':'um menino';diary(A,`Nasceu ${um}! Agora a gente tem ${FAM.kids.length} filho${FAM.kids.length>1?'s':''}.`,'new');diary(M,`Nasceu ${um}. É pequenininh${fo} e não sabe nada.`,'new');
+ logLines(a,[{c:'o-sys',t:`⚡ Nasci. Não sei nada do mundo. Vou aprender olhando.`}]);logLines(A,[{c:'o-new',t:`★ nasceu ${um}`}]);
+ burst(idx(A.x,A.y),'#ffd0ea',18);floatText(idx(A.x,A.y),'👶','#ffd0ea');toast(`👶 Nasceu ${um}! Os pais tão pensando no nome`,col);FAM.lastBirth=G.tick;famUI();save();
+ setTimeout(()=>nameKid(rec.id),400);return a}
+/* ---- os pais dão o nome ---- */
+const SYL_RE=/[^aeiouáéíóúâêôãõ]*[aeiouáéíóúâêôãõ]+/gi;
+function inventName(P,fem){const used=new Set(FAM.kids.map(k=>k.name.toLowerCase()).concat(['aurora','max','maximilian','bebê']));
+ const ON=['','b','d','f','g','j','k','l','m','n','p','r','s','t','v','z','br','tr','x','ch','th','y','nh'],V=['a','e','i','o','u','a','i','o'],END=fem?['a','i','e','ah','ia','is','el']:['o','u','an','el','ir','or','im','as'];
+ const own=[];for(const q of[P,P===agById('aurora')?agById('max'):agById('aurora')])if(q)own.push(...(q.p.name.match(SYL_RE)||[]).map(x=>x.toLowerCase()));
+ for(let t=0;t<40;t++){const n=2+(Math.random()<.35?1:0);let w='';for(let k=0;k<n;k++){if(k===0&&own.length&&Math.random()<.3){w+=pick(own);continue}
+   w+=k===n-1?pick(ON)+pick(END):pick(ON)+pick(V)}
+  w=w.replace(/(.)\1\1/g,'$1$1').slice(0,10);if(w.length<3||used.has(w))continue;return w[0].toUpperCase()+w.slice(1)}
+ return(fem?'Menina ':'Menino ')+FAM.n}
+function cleanName(x){x=String(x||'').normalize('NFC').replace(/[^A-Za-zÀ-ÿ' -]/g,'').trim().split(/\s+/)[0]||'';x=x.slice(0,14);if(x.length<2)return'';return x[0].toUpperCase()+x.slice(1).toLowerCase()}
+function setKidName(id,name,P,why){const r=FAM.kids.find(k=>k.id===id);if(!r)return;r.name=name;regKid(r);FAM.nv=(FAM.nv||0)+1;const a=agById(id);const fo=r.fem?'a':'o',f=r.fem?'filha':'filho';
+ if(P){diary(P,`Dei o nome de ${name} pr${fo} noss${fo} ${f}.${why?' '+why:''}`,'new');logLines(P,[{c:'o-new',t:`★ chamei ${fo} bebê de ${name}`}]);
+  const O=P.id==='aurora'?agById('max'):agById('aurora');if(O)diary(O,`${P.p.short} chamou ${fo} bebê de ${name}.`,'new')}
+ if(a){diary(a,`Meu nome é ${name}.`,'new');floatText(idx(a.x,a.y),name,'#ffd0ea')}
+ toast(`${P?P.p.short+' chamou':'Chamaram'} ${fo} bebê de ${name}`,r.col);famSig='';famUI();if(typeof FOC!=='undefined'&&FOC&&FOC.id===id)focus(FOC);save()}
+function nameKid(id){const r=FAM.kids.find(k=>k.id===id);if(!r||r.name!=='Bebê')return;const A=agById('aurora'),M=agById('max');
+ const first=(FAM.n%2?A:M)||A||M,second=first===A?M:A;let P=null,prov=null;
+ for(const q of[first,second]){if(!q||!q.alive)continue;const pv=typeof pickProv==='function'?pickProv(q):null;if(pv){P=q;prov=pv;break}}
+ if(!prov){const Q=first&&first.alive?first:second;setKidName(id,inventName(Q||A,r.fem),Q,'');return}
+ const ap=API[prov];apiFill(prov);ap.tok-=1;ap.last=Date.now();ap.n++;apiSave();
+ const O=P===A?M:A,sib=FAM.kids.filter(k=>k.id!==id&&k.name!=='Bebê').map(k=>k.name);
+ const pr=`Você é ${P.p.name}. No seu mundo só existem você, ${O?O.p.name:'mais ninguém'} e os filhos de vocês. Ninguém te ensinou nome de gente: não existe nenhuma língua além da que vocês mesmos inventaram, e você nunca ouviu falar de outras pessoas. Acabou de nascer ${r.fem?'uma menina':'um menino'}, o filho número ${FAM.kids.length} de vocês.${sib.length?' Os irmãos se chamam '+sib.join(', ')+'.':''} Invente o nome desse bebê, do seu jeito, com a sua cabeça. Responda só com JSON: {"nome":"o nome, uma palavra","porque":"uma frase curta, em primeira pessoa, do porquê"}`;
+ const used=new Set(FAM.kids.map(k=>k.name.toLowerCase()).concat(['aurora','max','maximilian','bebê']));let done=false;
+ const fb=setTimeout(()=>{if(done)return;done=true;setKidName(id,inventName(P,r.fem),P,'')},25000);
+ (prov==='gemini'?gemCall(pr):groqCall(pr)).then(txt=>{if(done)return;let o;try{o=JSON.parse(String(txt).replace(/^```(json)?|```$/g,'').trim())}catch(e){const m=String(txt).match(/\{[\s\S]*\}/);try{o=m?JSON.parse(m[0]):{}}catch(e2){o={}}}
+  const n=cleanName(o.nome||o.name);if(!n||used.has(n.toLowerCase()))throw Object.assign(new Error('nome ruim'),{mine:1});
+  done=true;clearTimeout(fb);setKidName(id,n,P,String(o.porque||'').replace(/[<>`]/g,'').replace(/\n/g,' ').slice(0,120))})
+ .catch(e=>{if(!e.mine)apiFail(prov,e);if(done)return;done=true;clearTimeout(fb);setKidName(id,inventName(P,r.fem),P,'')})}
 function tryPreg(){const A=agById('aurora'),M=agById('max');if(!A||!M||!A.alive||!M.alive||A.preg)return;if(FAM.kids.length>=KIDCAP||G.tick-FAM.lastBirth<4*DAY)return;
  if(distAg(A,M)>3||A.comida<45||A.agua<40||M.comida<35)return;
  if(!(near(A,'abrigo',3)||near(A,'cabana',3)||near(A,'casa',3)))return;if(Math.random()>.3)return;
@@ -1387,8 +1414,8 @@ function ensureSources(){const has=t=>W.tiles[1].some(i=>W.obj[i]&&W.obj[i].t===
  const put=(T,n,cond)=>{if(has(T))return;const c=W.tiles[1].filter(i=>freeGround(i,1)&&cond(i));for(let k=0;k<n&&c.length;k++){const j=(R()*c.length)|0;W.obj[c[j]]={t:T};c.splice(j,1)}};
  put('monte_areia',4,i=>W.ter[i]===SAND&&zoneOf(i)!==2);put('veio_cobre',3,i=>W.ter[i]!==SAND&&zoneOf(i)===3);put('cristal',3,i=>W.ter[i]!==SAND&&zoneOf(i)===2)}
 /* ---- guardar e voltar ---- */
-function famPack(){return{n:FAM.n,kids:FAM.kids,lastBirth:FAM.lastBirth,era:FAM.era,firsts:FAM.firsts}}
-function famLoad(f){if(!f||typeof f!=='object')return;FAM.n=Math.max(0,+f.n|0);FAM.lastBirth=+f.lastBirth||-1e9;FAM.era=clamp(+f.era|0,0,ERAS.length-1);FAM.firsts=f.firsts&&typeof f.firsts==='object'?f.firsts:{};
+function famPack(){return{n:FAM.n,nv:FAM.nv||0,kids:FAM.kids,lastBirth:FAM.lastBirth,era:FAM.era,firsts:FAM.firsts}}
+function famLoad(f){if(!f||typeof f!=='object')return;FAM.n=Math.max(0,+f.n|0);FAM.nv=+f.nv|0;FAM.lastBirth=+f.lastBirth||-1e9;FAM.era=clamp(+f.era|0,0,ERAS.length-1);FAM.firsts=f.firsts&&typeof f.firsts==='object'?f.firsts:{};
  FAM.kids=[];for(const r of Array.isArray(f.kids)?f.kids:[]){if(!r||typeof r!=='object'||!r.look||typeof r.look!=='object')continue;
   const rec={id:String(r.id),name:String(r.name||'?').slice(0,20).replace(/[<>&"'`]/g,''),fem:!!r.fem,born:+r.born||0,mom:'aurora',dad:'max',col:/^#[0-9a-f]{6}$/i.test(r.col)?r.col:'#ffffff',cur:+r.cur||.9,risk:+r.risk||1.5,st:['bebe','crianca','adulto'].includes(r.st)?r.st:'bebe',
    look:{fem:r.look.fem?1:0,skin:/^#[0-9a-f]{6}$/i.test(r.look.skin)?r.look.skin:'#d9a27a',hair:/^#[0-9a-f]{6}$/i.test(r.look.hair)?r.look.hair:'#3b2616',hs:clamp(+r.look.hs|0,0,5),beard:r.look.beard?1:0,cloth:/^#[0-9a-f]{6}$/i.test(r.look.cloth)?r.look.cloth:'#6a8aa8',eye:/^#[0-9a-f]{6}$/i.test(r.look.eye)?r.look.eye:'#1b1222'}};
