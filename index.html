@@ -171,6 +171,13 @@ body.vw:not(.vok) #nvW{display:flex}
       <div class="row"><button class="btn" style="flex:1" id="nvSair">VOLTAR PRO MUNDO DESTE APARELHO</button></div>
     </div>
     <div class="noview">
+    <h4 style="margin-top:14px">🛟 GUARDAR A AURORA E O MAX</h4>
+    <div class="hint">Baixa um arquivo com tudo que eles são: memória, diário, vidas e o mundo deles. Guarda no celular ou no Drive. Se um dia o navegador limpar os dados, é só restaurar daqui. As chaves do Gemini e do Groq <b>não</b> vão no arquivo.</div>
+    <div class="row"><button class="btn" style="flex:1" id="bkD">⬇ BAIXAR BACKUP</button><button class="btn" style="flex:1" id="bkSh">MANDAR PRO DRIVE / ZAP</button></div>
+    <div class="row"><button class="btn" style="flex:1" id="bkR">RESTAURAR DE UM ARQUIVO</button><input type="file" id="bkF" accept=".json,application/json" style="display:none"></div>
+    <div class="row" id="bkGoW" style="display:none"><button class="btn" style="flex:1;color:#ffd86b;border-color:#5b4a28" id="bkGo">TROCAR PELO DO ARQUIVO</button></div>
+    <div class="row" id="bkUnW" style="display:none"><button class="btn" style="flex:1" id="bkUn">VOLTAR COMO TAVA ANTES DO ÚLTIMO RESTAURAR</button></div>
+    <div class="hint" id="bkS"></div>
     <h4 style="margin-top:14px">QUEM PENSA POR CADA UM</h4>
     <div class="row"><span class="who" style="color:var(--au)">Aurora</span><div class="seg" id="brA"></div></div>
     <div class="row"><span class="who" style="color:var(--mx)">Maximilian</span><div class="seg" id="brB"></div></div>
@@ -1133,7 +1140,7 @@ const spd=()=>{const v=VIEW?NV.vsp:SET.speed;return SPEEDS.includes(v)?v:1};
 const BRN=[['auto','AUTO'],['proprio','PRÓPRIO'],['gemini','GEMINI'],['groq','GROQ']];
 function syncCfg(){[['brA','aurora'],['brB','max']].forEach(([id,ag])=>{const el=$(id);el.innerHTML='';BRN.forEach(([k,l])=>{const b=document.createElement('button');b.className='btn'+(SET.brain[ag]===k?' on':'');b.textContent=l;b.onclick=()=>{SET.brain[ag]=k;syncCfg();save()};el.appendChild(b)})});
  $('gK').value=SET.gKey;$('gM').value=SET.gModel;$('qK').value=SET.qKey;$('qM').value=SET.qModel;$('eco').classList.toggle('on',SET.eco);velUI();apiStatus()}
-$('gear').onclick=()=>{syncCfg();$('cfgW').classList.add('on')};$('cfgX').onclick=()=>$('cfgW').classList.remove('on');
+$('gear').onclick=()=>{syncCfg();if(typeof bkSync==='function')bkSync();$('cfgW').classList.add('on')};$('cfgX').onclick=()=>$('cfgW').classList.remove('on');
 $('cfgW').addEventListener('click',e=>{if(e.target.id==='cfgW')$('cfgW').classList.remove('on')});
 $('gK').oninput=e=>{SET.gKey=e.target.value;save()};$('qK').oninput=e=>{SET.qKey=e.target.value;save()};
 $('gM').onchange=e=>{SET.gModel=e.target.value.trim()||'gemini-flash-latest';gNoThink=false;save()};$('qM').onchange=e=>{SET.qModel=e.target.value.trim()||'llama-3.3-70b-versatile';save()};
@@ -1148,9 +1155,42 @@ armed('rW','MUNDO NOVO E TUDO DO ZERO',()=>{G.seed=(Math.random()*1e9)|0;G.tick=
 function resetBrain(id){BR[id]=freshBrain(id);const k=AGS.findIndex(a=>a.id===id);AGS[k]=newAgent(id);AGS[k].pendOut=[];see(AGS[k]);logLines(AGS[k],[{c:'o-sys',t:'⚡ memória apagada. Acordei sem saber nada.'}]);if(FOC&&FOC.id===id)focus(AGS[k]);save()}
 
 /* ============ SALVAR ============ */
-function save(){if(!store||VIEW)return;try{const ag=AGS.map(a=>({id:a.id,x:a.x,y:a.y,vida:a.vida,comida:a.comida,agua:a.agua,descanso:a.descanso,inv:a.inv,alive:a.alive,born:a.born,think:a.think,dir:a.dir,veste:a.veste||null,vesteDur:a.vesteDur||0,lnNo:a.lnNo,edN:a.edN||0,edLines:(a.edLines||[]).slice(-60)}));
- store.setItem(KEY,JSON.stringify({v:1,seed:G.seed,tick:G.tick,BR,SET,ag,obj:W.obj,resp:W.resp}))}catch(e){}}
+let LOCK=false;
+function snapshot(){const ag=AGS.map(a=>({id:a.id,x:a.x,y:a.y,vida:a.vida,comida:a.comida,agua:a.agua,descanso:a.descanso,inv:a.inv,alive:a.alive,born:a.born,think:a.think,dir:a.dir,veste:a.veste||null,vesteDur:a.vesteDur||0,lnNo:a.lnNo,edN:a.edN||0,edLines:(a.edLines||[]).slice(-60)}));
+ const S=Object.assign({},SET);delete S.gKey;delete S.qKey;return{v:1,seed:G.seed,tick:G.tick,BR,SET:S,ag,obj:W.obj,resp:W.resp}}
+function save(){if(!store||VIEW||LOCK)return;try{const d=snapshot();d.SET=SET;store.setItem(KEY,JSON.stringify(d))}catch(e){}}
 function load(){if(!store)return null;try{const d=JSON.parse(store.getItem(KEY)||'null');if(!d||d.v!==1)return null;return d}catch(e){return null}}
+/* ---- backup: um arquivo com a Aurora e o Max ---- */
+function bkName(){const d=new Date(),z=n=>String(n).padStart(2,'0');return`aurora-e-max-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}-${z(d.getHours())}h${z(d.getMinutes())}.json`}
+function bkFile(){return JSON.stringify({app:'aurora-e-max',v:1,de:'ilhas',em:new Date().toISOString(),mundo:snapshot()})}
+function bkMsg(t,c){const el=$('bkS');el.className='hint'+(c?' '+c:'');el.textContent=t}
+const bkFacts=b=>b&&b.E?Object.keys(b.E).filter(k=>!k.startsWith('pisar')).length+Object.keys(b.blk||{}).length:0;
+$('bkD').onclick=()=>{try{save();const blob=new Blob([bkFile()],{type:'application/json'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=bkName();document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+  bkMsg('✓ backup baixado ('+bkName()+'). Fica na pasta Downloads. Guarda num lugar seguro, tipo o Drive.','nvok')}catch(e){bkMsg('✗ não consegui baixar aqui. Tenta o botão MANDAR PRO DRIVE / ZAP.','nvbad')}};
+$('bkSh').onclick=()=>{try{save();const f=new File([bkFile()],bkName(),{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'Backup da Aurora e do Max'}).then(()=>bkMsg('✓ mandado.','nvok'),()=>{});
+  else bkMsg('Este navegador não deixa mandar arquivo direto. Usa o BAIXAR BACKUP.','nvbad')}catch(e){bkMsg('✗ não deu pra mandar daqui. Usa o BAIXAR BACKUP.','nvbad')}};
+// memória que veio do globo: só fica o que existe aqui nas ilhas
+function bkClean(b0){const b=Object.assign({},b0);delete b.known;const okT=t=>Object.prototype.hasOwnProperty.call(TI,t),okI=t=>Object.prototype.hasOwnProperty.call(IT,t);
+ const E={};for(const k in b.E||{}){const[v,r='']=k.split('|');const ps=r.split('+');const ok=['juntar','comer','comer_fogo','vestir'].includes(v)?ps.every(okI):v==='dormir'||v==='descansar'?true:['pisar','beber','pescar','pescar_lanca','pegar','sacudir'].includes(v)&&okT(r);if(ok)E[k]=b.E[k]}b.E=E;
+ const blk={};for(const k in b.blk||{})if(okT(k))blk[k]=b.blk[k];b.blk=blk;
+ const okR=t=>typeof t==='string'&&(okT(t)||(t.startsWith('veste:')&&okI(t.slice(6))));
+ const F={};for(const f in b.F||{}){const x=Object.assign({},b.F[f]);if(x.rel&&!okR(x.rel))x.rel=null;const nr={};for(const k in x.near||{})if(okR(k))nr[k]=x.near[k];x.near=nr;F[f]=x}b.F=F;return b}
+let bkPend=null;
+$('bkR').onclick=()=>{$('bkF').value='';$('bkF').click()};
+$('bkF').onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{bkPend=null;$('bkGoW').style.display='none';
+  let o=null;try{o=JSON.parse(String(r.result),(k,v)=>k==='__proto__'||k==='constructor'||k==='prototype'?undefined:v)}catch(err){}
+  const m=o&&o.app==='aurora-e-max'&&o.mundo;if(!m||m.v!==1||!m.BR||typeof m.BR.aurora!=='object'||typeof m.BR.max!=='object'){bkMsg('✗ esse arquivo não é um backup da Aurora e do Max.','nvbad');return}
+  bkPend=o;const g=id=>m.BR[id];const when=o.em?new Date(o.em):null;
+  bkMsg(`Arquivo ${o.de==='globo'?'do globo':'das ilhas'}${when&&!isNaN(when)?' de '+when.toLocaleDateString('pt-BR')+' '+hhmmL(when):''}: Aurora na vida ${g('aurora').gen||1} sabendo ${bkFacts(g('aurora'))} coisas, Max na vida ${g('max').gen||1} sabendo ${bkFacts(g('max'))} coisas.${o.de==='globo'?' Do globo só vem a memória deles; o mundo das ilhas fica como tá.':''} O que tá aqui agora fica guardado de reserva.`,'');
+  $('bkGoW').style.display=''};r.readAsText(f)};
+armed('bkGo','TROCAR PELO DO ARQUIVO',()=>{if(!bkPend||!store)return;const m=bkPend.mundo;try{
+  const cur=store.getItem(KEY);save();const now=store.getItem(KEY)||cur;if(now)store.setItem(KEY+'.antes',now);
+  let d;if(bkPend.de==='ilhas'&&Array.isArray(m.obj)&&m.obj.length===N){d=m}else{d=JSON.parse(now||'null')||snapshot();d.BR=d.BR||{};for(const id of['aurora','max']){const b=bkClean(m.BR[id]);d.BR[id]=Object.assign({},d.BR[id]||{},b)}}
+  const S=Object.assign({},SET,d.SET||{});S.gKey=SET.gKey;S.qKey=SET.qKey;S.bv=3;d.SET=S;d.v=1;
+  store.setItem(KEY,JSON.stringify(d));LOCK=true;bkMsg('✓ pronto, recarregando…','nvok');setTimeout(()=>location.reload(),600)}catch(err){bkMsg('✗ não consegui restaurar: '+err.message,'nvbad')}});
+armed('bkUn','VOLTAR COMO TAVA ANTES DO ÚLTIMO RESTAURAR',()=>{if(!store)return;const a=store.getItem(KEY+'.antes');if(!a)return;try{const d=JSON.parse(a);d.SET=Object.assign({},d.SET,{gKey:SET.gKey,qKey:SET.qKey});const cur=store.getItem(KEY);store.setItem(KEY,JSON.stringify(d));if(cur)store.setItem(KEY+'.antes',cur);LOCK=true;setTimeout(()=>location.reload(),400)}catch(e){}});
+function bkSync(){$('bkUnW').style.display=store&&store.getItem(KEY+'.antes')?'':'none'}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 addEventListener('pagehide',save);
 
