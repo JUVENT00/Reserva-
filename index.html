@@ -1127,7 +1127,7 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.que
  if(b.dataset.p==='mem')renderMem();if(b.dataset.p==='dia')renderDia();if(b.dataset.p==='code')scrollEd()});
 
 /* ============ CONFIGURAÇÕES ============ */
-const SET={brain:{aurora:'auto',max:'auto'},bv:2,gKey:'',gModel:'gemini-flash-latest',qKey:'',qModel:'llama-3.3-70b-versatile',iv:9,eco:false,speed:1};
+const SET={brain:{aurora:'auto',max:'auto'},bv:3,gKey:'',gModel:'gemini-flash-latest',qKey:'',qModel:'llama-3.3-70b-versatile',iv:9,eco:false,speed:1};
 const SPEEDS=[1,2,5,10];
 const spd=()=>{const v=VIEW?NV.vsp:SET.speed;return SPEEDS.includes(v)?v:1};
 const BRN=[['auto','AUTO'],['proprio','PRÓPRIO'],['gemini','GEMINI'],['groq','GROQ']];
@@ -1294,7 +1294,7 @@ function setVel(v){if(VIEW){toast('quem escolhe a velocidade é o tablet');retur
 $('vel').onclick=()=>{if(VIEW){toast('quem escolhe a velocidade é o tablet');return}const i=SPEEDS.indexOf(spd());setVel(SPEEDS[(i+1)%SPEEDS.length])};
 /* ============ COMEÇO ============ */
 const D0=load();
-if(D0){G.seed=D0.seed;G.tick=D0.tick;Object.assign(SET,D0.SET);SET.brain=Object.assign({aurora:'auto',max:'auto'},D0.SET&&D0.SET.brain);if(!D0.SET||D0.SET.bv!==2){SET.bv=2;SET.brain={aurora:'auto',max:'auto'}}}
+if(D0){G.seed=D0.seed;G.tick=D0.tick;Object.assign(SET,D0.SET);SET.brain=Object.assign({aurora:'auto',max:'auto'},D0.SET&&D0.SET.brain);if(!D0.SET||D0.SET.bv!==3){SET.bv=3;SET.brain={aurora:'auto',max:'auto'}}}
 genWorld(G.seed);
 if(D0&&Array.isArray(D0.obj)&&D0.obj.length===N){W.obj=D0.obj;W.resp=D0.resp||[]}
 for(const id of['aurora','max']){BR[id]=freshBrain(id);if(D0&&D0.BR&&D0.BR[id]){Object.assign(BR[id],D0.BR[id]);if(!Array.isArray(BR[id].known)||BR[id].known.length!==N)BR[id].known=new Array(N).fill(-1)}}
