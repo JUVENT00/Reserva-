@@ -155,14 +155,13 @@ body.vw:not(.vok) #nvW{display:flex}
 <div id="cfgW"><div id="cfg" class="gl">
   <div id="cfgH">CÉREBROS<span class="sp"></span><button class="btn" id="cfgX">✕</button></div>
   <div id="cfgB">
-    <h4>☁ O MESMO MUNDO NO TABLET E NO CELULAR</h4>
+    <h4>📡 AO VIVO: O MESMO MUNDO NO TABLET E NO CELULAR</h4>
     <div class="noview">
-      <div class="hint">No <b>tablet</b>: cola aqui a configuração do Firebase e liga. O tablet vira o dono do mundo e manda tudo ao vivo. No celular é só abrir o link de assistir.</div>
-      <label>CONFIGURAÇÃO DO FIREBASE</label><textarea id="nvT" rows="3" placeholder="cola aqui o bloco firebaseConfig inteiro" autocomplete="off" spellcheck="false"></textarea>
-      <div class="row"><button class="btn" style="flex:1" id="nvOn">LIGAR: ESTE É O DONO</button><button class="btn" id="nvOff">DESLIGAR</button></div>
-      <div class="row"><button class="btn" style="flex:1" id="nvCp">COPIAR LINK PRA ASSISTIR</button><button class="btn" id="nvRg">COPIAR REGRAS</button></div>
+      <div class="hint">Liga aqui no <b>tablet</b> e manda o link pro celular. O celular mostra o mundo do tablet ao vivo, sem conta e sem cadastro, enquanto o jogo estiver aberto no tablet.</div>
+      <div class="row"><button class="btn" style="flex:1" id="nvOn">LIGAR AO VIVO</button><button class="btn" id="nvOff">DESLIGAR</button></div>
+      <div class="row"><button class="btn" style="flex:1" id="nvCp">MANDAR LINK PRO CELULAR</button></div>
       <input id="nvL" readonly placeholder="o link aparece aqui depois de ligar">
-      <div class="hint" id="nvS">Desligado. Cada aparelho tem o seu mundo.</div>
+      <div class="hint" id="nvS">Desligado. Cada aparelho mostra o seu próprio mundo.</div>
     </div>
     <div class="onlyview">
       <div class="hint">Você tá <b>assistindo o mundo do tablet</b> ao vivo. Daqui não dá pra mexer em nada, e o mundo deste aparelho fica guardado do jeito que tava.</div>
@@ -1117,55 +1116,41 @@ function load(){if(!store)return null;try{const d=JSON.parse(store.getItem(KEY)|
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 addEventListener('pagehide',save);
 
-/* ============ NUVEM: O MESMO MUNDO EM DOIS APARELHOS ============
-   O tablet é o dono: roda o mundo e manda pro Firebase.
-   O celular só assiste: não simula nada, só desenha o que chega.
-   Nenhuma chave fica no código: a configuração é colada no jogo e fica só no aparelho. */
-const NKEY='duasIlhas.nuvem',VKEY='duasIlhas.assistir';
-const FBHOST=/^[a-z0-9-]+(\.[a-z0-9-]+)*\.(firebaseio\.com|firebasedatabase\.app)$/;
-const NV={cfg:null,tok:null,exp:0,dono:false,busy:false,nextPush:0,lastFull:-1e9,lastBadge:0,base:null,cv:0,err:'',okAt:0,
+/* ============ AO VIVO: O MESMO MUNDO NO TABLET E NO CELULAR ============
+   O tablet é o dono: roda o mundo e manda direto pro celular (WebRTC, via PeerJS, grátis e sem conta).
+   O celular só assiste: não simula nada, só desenha o que chega. Nada de chave no código. */
+const NKEY='duasIlhas.aovivo',VKEY='duasIlhas.assistir';
+const PJ_SRC=['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
+const PJ_SRI='sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR';
+const PID=/^ilhas[a-z0-9]{12,24}$/;
+const NV={cfg:null,dono:false,peer:null,conns:new Set(),open:false,needFull:true,nextPush:0,lastFull:-1e9,lastBadge:0,base:null,cv:0,seed:null,err:'',okAt:0,retryH:0,
  samp:{aurora:[],max:[]},pk:[-1,-1],sent:{aurora:[0,0],max:[0,0]},hT:{},aT:{},
- view:null,lastAdv:0,vcv:-1,vbase:null,lastGet:-1e9,fetching:false,loaded:false,rtTick:0,remAt:0,gotAt:0,nextT:0,q:{aurora:[],max:[]},lastK:{aurora:0,max:0},vErr:''};
+ view:null,vpeer:null,vconn:null,lastData:0,lastAsk:0,lastAdv:0,vcv:-1,vbase:null,loaded:false,rtTick:0,nextT:0,q:{aurora:[],max:[]},lastK:{aurora:0,max:0},vErr:''};
 function nvGet(k){try{return JSON.parse(store&&store.getItem(k)||'null')}catch(e){return null}}
 function nvSet(k,v){if(!store)return;try{v==null?store.removeItem(k):store.setItem(k,JSON.stringify(v))}catch(e){}}
-NV.cfg=nvGet(NKEY);
-(function(){const m=String(typeof location!=='undefined'&&location.hash||'').match(/[#&]ver=([a-z0-9.\-]+)~([A-Za-z0-9]{10,64})/i);
- if(m&&FBHOST.test(m[1].toLowerCase())){NV.view={db:'https://'+m[1].toLowerCase(),uid:m[2]};nvSet(VKEY,NV.view)}
- else{const v=nvGet(VKEY);if(v&&typeof v.db==='string'&&FBHOST.test(v.db.replace(/^https:\/\//,''))&&/^[A-Za-z0-9]{10,64}$/.test(v.uid))NV.view={db:v.db,uid:v.uid}}})();
+NV.cfg=nvGet(NKEY);if(!NV.cfg||!PID.test(NV.cfg.id||''))NV.cfg={id:'ilhas'+Array.from({length:16},()=>'abcdefghijklmnopqrstuvwxyz0123456789'[(Math.random()*36)|0]).join(''),on:false};
+(function(){const m=String(typeof location!=='undefined'&&location.hash||'').match(/[#&]ao=([a-z0-9]{10,40})/i);
+ if(m&&PID.test(m[1].toLowerCase())){NV.view={id:m[1].toLowerCase()};nvSet(VKEY,NV.view)}
+ else{const v=nvGet(VKEY);if(v&&PID.test(v.id||''))NV.view={id:v.id}}})();
 const VIEW=!!NV.view;
-const NV_RULES=`{
-  "rules": {
-    "mundos": {
-      "$uid": {
-        ".read": true,
-        ".write": "auth != null && auth.uid === $uid",
-        "vivo": { ".validate": "newData.isString() && newData.val().length < 300000" },
-        "completo": { ".validate": "newData.isString() && newData.val().length < 3000000" },
-        "$outro": { ".validate": false }
-      }
-    }
-  }
-}`;
-function parseFb(txt){txt=String(txt||'');const k=(txt.match(/AIza[0-9A-Za-z_\-]{20,}/)||[''])[0];
- const u=(txt.match(/https:\/\/[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.(?:firebaseio\.com|firebasedatabase\.app)/i)||[''])[0].toLowerCase();return{apiKey:k,db:u}}
-function fbMsg(st,j){const m=String(j&&j.error&&(j.error.message||j.error)||'');
- if(/ADMIN_ONLY|OPERATION_NOT_ALLOWED|CONFIGURATION_NOT_FOUND/.test(m))return'o login Anônimo não tá ativado no Firebase (Authentication → Anônimo)';
- if(/API_KEY|API key/i.test(m))return'a apiKey tá errada: cola o bloco firebaseConfig de novo';
- if(/TOKEN_EXPIRED|INVALID_REFRESH|USER_NOT_FOUND|USER_DISABLED/.test(m))return'o acesso venceu: toca em LIGAR de novo';
- return'o Firebase deu erro '+st}
-async function nvToken(){const c=NV.cfg;if(NV.tok&&Date.now()<NV.exp-120000)return NV.tok;
- if(c.rt){const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(c.apiKey),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(c.rt)});
-  const j=await r.json().catch(()=>({}));
-  if(r.ok&&j.id_token){NV.tok=j.id_token;NV.exp=Date.now()+(+j.expires_in||3600)*1000;if(j.refresh_token)c.rt=j.refresh_token;nvSet(NKEY,c);return NV.tok}
-  if(r.status>=500||r.status===429){const e=new Error();e.msg='o Firebase não respondeu, tentando de novo';throw e}
-  c.rt='';c.uid='';nvSet(NKEY,c)}
- const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+encodeURIComponent(c.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:'{"returnSecureToken":true}'});
- const j=await r.json().catch(()=>({}));if(!r.ok||!j.idToken){const e=new Error();e.msg=fbMsg(r.status,j);e.fatal=true;throw e}
- const novo=!!(c.uidOld&&c.uidOld!==j.localId);NV.tok=j.idToken;NV.exp=Date.now()+(+j.expiresIn||3600)*1000;c.rt=j.refreshToken;c.uid=j.localId;c.uidOld=j.localId;nvSet(NKEY,c);
- if(novo)toast('☁ o link de assistir mudou: copia de novo pro celular');nvLink();return NV.tok}
-async function nvPut(path,str){const tk=await nvToken();
- const r=await fetch(`${NV.cfg.db}/mundos/${NV.cfg.uid}/${path}.json?auth=${encodeURIComponent(tk)}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(str)});
- if(!r.ok){const e=new Error();e.msg=r.status===401||r.status===403?'o banco recusou: confere se colou as REGRAS e publicou':r.status===404?'não achei o banco: confere se criou o Realtime Database':'o banco deu erro '+r.status;e.fatal=r.status===401||r.status===403||r.status===404;throw e}}
+function loadPeer(){if(window.Peer)return Promise.resolve();if(loadPeer.p)return loadPeer.p;
+ loadPeer.p=new Promise((ok,no)=>{let i=0;const nx=()=>{if(i>=PJ_SRC.length){loadPeer.p=null;no(new Error('cdn'));return}const s=document.createElement('script');s.src=PJ_SRC[i++];s.integrity=PJ_SRI;s.crossOrigin='anonymous';s.onload=()=>window.Peer?ok():nx();s.onerror=()=>{s.remove();nx()};document.head.appendChild(s)};nx()});return loadPeer.p}
+function nvLink(){return location.origin+location.pathname+'#ao='+NV.cfg.id}
+/* ---- lado do tablet ---- */
+function hostStop(){clearTimeout(NV.retryH);if(NV.peer){try{NV.peer.destroy()}catch(e){}}NV.peer=null;NV.conns.clear();NV.open=false}
+function hostRetry(ms,msg){NV.err=msg;NV.open=false;clearTimeout(NV.retryH);NV.retryH=setTimeout(()=>{if(NV.dono)hostStart()},ms);nvStatus()}
+function hostStart(){if(!NV.dono)return;hostStop();NV.err='';nvStatus();
+ loadPeer().then(()=>{if(!NV.dono)return;let p;try{p=new Peer(NV.cfg.id,{debug:0})}catch(e){hostRetry(10000,'não consegui ligar o ao vivo, tentando de novo');return}NV.peer=p;
+  p.on('open',()=>{if(NV.peer!==p)return;NV.open=true;NV.err='';NV.okAt=Date.now();nvStatus()});
+  p.on('connection',c=>{c.on('open',()=>{NV.conns.add(c);NV.needFull=true;NV.nextPush=0;nvStatus();toast('📡 um aparelho começou a assistir','#7ff0b4')});
+   c.on('data',d=>{if(d==='full'&&performance.now()-NV.lastFull>8000){NV.needFull=true}});
+   const bye=()=>{if(NV.conns.delete(c))nvStatus()};c.on('close',bye);c.on('error',bye)});
+  p.on('disconnected',()=>{if(NV.peer!==p||p.destroyed)return;NV.open=false;nvStatus();setTimeout(()=>{if(NV.peer===p&&!p.destroyed&&p.disconnected)try{p.reconnect()}catch(e){hostRetry(8000,'sem internet agora, tentando de novo')}},3000)});
+  p.on('error',e=>{if(NV.peer!==p)return;const t=e&&e.type;
+   if(t==='unavailable-id')hostRetry(8000,'o link ainda tá preso na última vez que abriu, liberando…');
+   else if(t==='peer-unavailable'){}
+   else hostRetry(t==='browser-incompatible'?60000:9000,t==='browser-incompatible'?'este navegador não aceita o ao vivo':'sem internet agora, tentando de novo')})})
+ .catch(()=>hostRetry(15000,'não consegui baixar a parte do ao vivo (sem internet?), tentando de novo'))}
 function nvAgFull(a){return{id:a.id,x:a.x,y:a.y,dir:a.dir,pose:a.pose,vida:a.vida,comida:a.comida,agua:a.agua,descanso:a.descanso,inv:a.inv,alive:a.alive,born:a.born,think:a.think,feel:a.feel||null,
  veste:a.veste||null,vesteDur:a.vesteDur||0,vpl:a.plan?a.plan.kind:'',lnNo:a.lnNo,edN:a.edN||0,edLines:(a.edLines||[]).slice(-90)}}
 function nvSample(){for(const a of AGS){const id=a.id,L=NV.samp[id];
@@ -1173,48 +1158,41 @@ function nvSample(){for(const a of AGS){const id=a.id,L=NV.samp[id];
   th:a.think||'',inv:a.inv.join(','),ve:a.veste||'',fe:a.feel||'',pl:a.plan?a.plan.kind:''};
  if(a.hurtT>(NV.hT[id]||0)){s.h=1;NV.hT[id]=a.hurtT}if(a.anim&&a.anim.t>(NV.aT[id]||0)){s.it=a.anim.it;NV.aT[id]=a.anim.t}
  L.push(s);if(L.length>8)L.shift()}}
-async function nvPush(full){if(!NV.cfg||!NV.dono)return;NV.busy=true;const t0=performance.now();
- if(!full&&(NV.seed!==G.seed||AGS.some(a=>(a.edN||0)<NV.sent[a.id][0])))full=true;
- try{if(full){NV.pk=[-1,-1];const cv=NV.cv+1,base=W.obj.map(o=>JSON.stringify(o===undefined?null:o)),sn={};for(const a of AGS)sn[a.id]=[a.edN||0,a.edN||0];
-   const f={v:1,cv,seed:G.seed,tick:G.tick,brain:SET.brain,BR,ag:AGS.map(nvAgFull),obj:W.obj,resp:W.resp};
-   await nvPut('completo',JSON.stringify(f));NV.cv=cv;NV.base=base;NV.lastFull=t0;NV.sent=sn;NV.seed=f.seed}
+function nvSend(str){for(const c of NV.conns){try{if(c.open)c.send(str);else NV.conns.delete(c)}catch(e){NV.conns.delete(c)}}}
+function nvPush(t){NV.nextPush=t+2000;if(!NV.conns.size)return;
+ const full=NV.needFull||!NV.base||NV.seed!==G.seed||t-NV.lastFull>120000||AGS.some(a=>(a.edN||0)<NV.sent[a.id][0]);
+ try{if(full){NV.needFull=false;NV.pk=[-1,-1];NV.cv++;NV.base=W.obj.map(o=>JSON.stringify(o===undefined?null:o));NV.sent={};for(const a of AGS)NV.sent[a.id]=[a.edN||0,a.edN||0];
+   NV.seed=G.seed;NV.lastFull=t;nvSend('F'+JSON.stringify({v:1,cv:NV.cv,seed:G.seed,tick:G.tick,brain:SET.brain,BR,ag:AGS.map(nvAgFull),obj:W.obj,resp:W.resp}))}
   const od={};for(let i=0;i<N;i++){const o=W.obj[i]===undefined?null:W.obj[i];if(JSON.stringify(o)!==NV.base[i])od[i]=o}
   const ed={};for(const a of AGS){const n=a.edN||0,S=NV.sent[a.id],from=Math.min(S[1],n),L=a.edLines||[];const k=Math.min(L.length,40,Math.max(0,n-from));ed[a.id]={n,L:k?L.slice(-k):[]};S[1]=S[0];S[0]=n}
   const SS={},FL=['d','p','v','c','a','r','al','b','g','th','inv','ve','fe','pl'];
   for(const a of AGS){const L=NV.samp[a.id].filter(x=>x.k>NV.pk[1]);SS[a.id]=L.map((x,i)=>{if(!i)return x;const o={},pv=L[i-1];for(const k in x)if(!FL.includes(k)||x[k]!==pv[k])o[k]=x[k];return o})}
-  const v={cv:NV.cv,tick:G.tick,at:Date.now(),brain:SET.brain,s:SS,ed,od};
-  await nvPut('vivo',JSON.stringify(v));NV.pk=[G.tick,NV.pk[0]];NV.err='';NV.okAt=Date.now();NV.nextPush=performance.now()+3000}
- catch(e){NV.err=e.msg||'sem internet agora, tentando de novo';NV.nextPush=performance.now()+(e.fatal?30000:12000);if(e.fatal&&/Anônimo|apiKey|REGRAS|Realtime/.test(NV.err))NV.base=null}
- finally{NV.busy=false;nvStatus()}}
-function nvLink(){const c=NV.cfg;const L=c&&c.uid&&c.db?location.origin+location.pathname+'#ver='+c.db.replace(/^https:\/\//,'')+'~'+c.uid:'';$('nvL').value=L;return L}
-function nvStatus(){const el=$('nvS');if(!el)return;
- if(!NV.cfg||!NV.cfg.on){el.className='hint';el.textContent=NV.cfg&&NV.cfg.apiKey?'Desligado. A configuração tá guardada, é só tocar em LIGAR.':'Desligado. Cada aparelho tem o seu mundo.';return}
+  nvSend('V'+JSON.stringify({cv:NV.cv,tick:G.tick,brain:SET.brain,s:SS,ed,od}));NV.pk=[G.tick,NV.pk[0]];NV.okAt=Date.now()}catch(e){}}
+function nvStatus(){const el=$('nvS');if(!el)return;$('nvL').value=NV.dono?nvLink():'';
+ if(!NV.dono){el.className='hint';el.textContent='Desligado. Cada aparelho mostra o seu próprio mundo.';return}
  if(NV.err){el.className='hint nvbad';el.textContent='✗ '+NV.err;return}
- el.className='hint nvok';el.textContent=NV.okAt?`● ao vivo: último envio há ${Math.max(0,Math.round((Date.now()-NV.okAt)/1000))}s. Deixa este aparelho com a tela ligada e o jogo aberto.`:'ligando…'}
+ if(!NV.open){el.className='hint';el.textContent='ligando…';return}
+ const n=NV.conns.size;el.className='hint nvok';el.textContent=`● ao vivo. ${n?n+(n>1?' aparelhos assistindo agora.':' aparelho assistindo agora.'):'Ninguém assistindo ainda: manda o link pro celular.'} Deixa este aparelho com a tela ligada e o jogo aberto.`}
 function nvBadge(){const b=$('nvB');
- if(VIEW){const ago=NV.lastAdv?(Date.now()-NV.lastAdv)/1000:1e9;const live=NV.loaded&&ago<25;b.className='on'+(live?'':' off');
+ if(VIEW){const ago=NV.lastAdv?(Date.now()-NV.lastAdv)/1000:1e9;const live=NV.loaded&&ago<15;b.className='on'+(live?'':' off');
   b.innerHTML=live?'<i></i>AO VIVO DO TABLET':'⏸ TABLET PARADO';
   const s2=$('nvS2');if(s2)s2.textContent=NV.vErr?'✗ '+NV.vErr:!NV.loaded?'conectando…':live?'● chegando ao vivo.':`O tablet não manda nada há ${fmtAgo(ago)}. Ele precisa ficar com a tela ligada e o jogo aberto.`;
-  if(!NV.loaded)$('nvWt').textContent=NV.vErr||'conectando no mundo do tablet…';return}
- if(NV.dono){const ok=!NV.err&&NV.okAt&&Date.now()-NV.okAt<20000;b.className='on'+(ok?'':' off');b.innerHTML=ok?'<i></i>NA NUVEM':'☁ SEM ENVIAR'}else b.className='';
+  if(!NV.loaded)$('nvWt').textContent=NV.vErr||'conectando no tablet…';return}
+ if(NV.dono){const ok=NV.open&&!NV.err;b.className='on'+(ok?'':' off');b.innerHTML=ok?'<i></i>AO VIVO'+(NV.conns.size?' · '+NV.conns.size+' 👁':''):'📡 RELIGANDO'}else b.className='';
  if($('cfgW').classList.contains('on'))nvStatus()}
 function fmtAgo(s){s=Math.round(s);return s<90?s+' segundos':s<5400?Math.round(s/60)+' minutos':Math.round(s/3600)+' horas'}
-function nvStart(){
- if(VIEW){document.body.classList.add('vw');FOC=null;return}
- if(NV.cfg&&NV.cfg.on&&NV.cfg.apiKey&&NV.cfg.db){NV.dono=true;NV.nextPush=performance.now()+1500;nvLink()}nvStatus()}
-$('nvOn').onclick=()=>{const raw=$('nvT').value;let c=NV.cfg||{};if(raw.trim()){const f=parseFb(raw);
-  if(!f.apiKey){$('nvS').className='hint nvbad';$('nvS').textContent='✗ não achei a apiKey aí. Cola o bloco firebaseConfig inteiro.';return}
-  if(!f.db){$('nvS').className='hint nvbad';$('nvS').textContent='✗ não achei o endereço do banco (databaseURL). Cria o Realtime Database e cola o firebaseConfig de novo, ou cola o link do banco junto.';return}
-  if(c.apiKey!==f.apiKey||c.db!==f.db){c={apiKey:f.apiKey,db:f.db,uidOld:c.uidOld||''}}}
- if(!c.apiKey||!c.db){$('nvS').className='hint nvbad';$('nvS').textContent='✗ cola a configuração do Firebase primeiro.';return}
- c.on=true;NV.cfg=c;nvSet(NKEY,c);$('nvT').value='';NV.tok=null;NV.base=null;NV.err='';NV.okAt=0;NV.dono=true;NV.nextPush=0;nvStatus();toast('☁ ligando a nuvem…')};
-$('nvOff').onclick=()=>{NV.dono=false;if(NV.cfg){NV.cfg.on=false;nvSet(NKEY,NV.cfg)}NV.err='';nvStatus();nvBadge();toast('☁ nuvem desligada. O mundo continua aqui.')};
-function nvCopy(txt,okMsg,inp){const done=()=>toast(okMsg,'#7ff0b4');
- if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,()=>{if(inp){inp.focus();inp.select()}toast('segura no texto e copia')});else{if(inp){inp.focus();inp.select()}toast('segura no texto e copia')}}
-$('nvCp').onclick=()=>{const L=nvLink();if(!L){toast('liga a nuvem primeiro');return}nvCopy(L,'✓ link copiado: manda pro celular e abre lá',$('nvL'))};
-$('nvRg').onclick=()=>nvCopy(NV_RULES,'✓ regras copiadas: cola em Realtime Database → Regras');
+function nvStart(){if(VIEW){document.body.classList.add('vw');FOC=null;viewStart();return}
+ if(NV.cfg.on){NV.dono=true;hostStart()}nvStatus()}
+$('nvOn').onclick=()=>{NV.cfg.on=true;nvSet(NKEY,NV.cfg);if(!NV.dono){NV.dono=true;hostStart();toast('📡 ligando o ao vivo…')}nvStatus()};
+$('nvOff').onclick=()=>{NV.dono=false;NV.cfg.on=false;nvSet(NKEY,NV.cfg);hostStop();NV.err='';nvStatus();nvBadge();toast('ao vivo desligado. O mundo continua aqui.')};
+function nvCopy(txt,okMsg,inp){const done=()=>toast(okMsg,'#7ff0b4');const sel=()=>{if(inp){inp.focus();inp.select()}toast('segura no link e copia')};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,sel);else sel()}
+$('nvCp').onclick=()=>{if(!NV.dono){$('nvOn').onclick()}const L=nvLink();$('nvL').value=L;
+ if(navigator.share)navigator.share({title:'Duas Ilhas ao vivo',text:'Assistir a Aurora e o Max ao vivo',url:L}).catch(()=>nvCopy(L,'✓ link copiado: abre ele no celular',$('nvL')));
+ else nvCopy(L,'✓ link copiado: abre ele no celular',$('nvL'))};
 function nvLeave(){nvSet(VKEY,null);location.replace(location.origin+location.pathname)}
-$('nvSair').onclick=nvLeave;addEventListener('hashchange',()=>{if(/[#&]ver=/.test(location.hash))location.reload()});$('nvW2').onclick=nvLeave;
+$('nvSair').onclick=nvLeave;$('nvW2').onclick=nvLeave;
+addEventListener('hashchange',()=>{if(/[#&]ao=/.test(location.hash))location.reload()});
 /* ---- lado de quem assiste ---- */
 const NOKEY=new Set(['__proto__','constructor','prototype']);
 function nvParse(str){return JSON.parse(String(str),(k,v)=>NOKEY.has(k)?undefined:typeof v==='string'?v.replace(/</g,'‹').replace(/>/g,'›'):v)}
@@ -1243,21 +1221,27 @@ function applyFull(d){if(!d||d.v!==1||!Array.isArray(d.ag)||!Array.isArray(d.obj
   a.px=a.x;a.py=a.y;a.mt=0;if(!a.alive)a.deadAt=now-3000;a.lnNo=num(s.lnNo,1);a.edN=num(s.edN,0);a.edLines=cleanLines(s.edLines);a.miniDirty=true;NV.q[a.id]=[];NV.lastK[a.id]=G.tick}
  NV.rtTick=G.tick;NV.lastAdv=Date.now();NV.vcv=d.cv;NV.loaded=true;document.body.classList.add('vok');
  if(FOC){focus(AGS.find(a=>a.id===FOC.id))}dirty.mem=dirty.dia=dirty.cards=true;updCards();return true}
-async function nvFetch(path){const r=await fetch(`${NV.view.db}/mundos/${NV.view.uid}/${path}.json`,{cache:'no-store'});
- if(!r.ok){const e=new Error();e.msg=r.status===401||r.status===403?'esse mundo não deixa assistir (confere as regras no Firebase)':r.status===404?'não achei esse mundo: confere se o link tá inteiro':'o banco deu erro '+r.status;throw e}return r.json()}
-async function nvPull(){NV.fetching=true;try{const raw=await nvFetch('vivo');
-  if(typeof raw!=='string'){NV.vErr='o tablet ainda não mandou o mundo. Liga a nuvem lá no tablet.';return}
-  const v=nvParse(raw);if(!v||typeof v!=='object')return;
-  if(v.cv!==NV.vcv){const rf=await nvFetch('completo');if(typeof rf!=='string')return;if(!applyFull(nvParse(rf)))return;if(v.cv!==NV.vcv)return}
-  applyVivo(v);NV.vErr=''}
- catch(e){NV.vErr=e.msg||'sem internet agora'}finally{NV.fetching=false;NV.lastGet=performance.now()}}
-function applyVivo(v){NV.remAt=num(v.at,0);NV.gotAt=Date.now();
+function applyVivo(v){
  const od=v.od&&typeof v.od==='object'?v.od:{};const nb=NV.vbase.slice();for(const k of Object.keys(od)){const i=+k;if(i>=0&&i<N&&(i|0)===i){const o=od[k];nb[i]=o&&typeof o==='object'&&typeof o.t==='string'?o:null}}W.obj=nb;
  const T=num(v.tick,0)|0;if(T>NV.rtTick){NV.rtTick=T;NV.lastAdv=Date.now()}
  for(const a of AGS){const id=a.id,S=v.s&&Array.isArray(v.s[id])?v.s[id]:[];for(const s of S){if(s&&typeof s.k==='number'&&s.k>NV.lastK[id]){NV.q[id].push(s);NV.lastK[id]=s.k}}
-  const e=v.ed&&v.ed[id];if(e&&typeof e.n==='number'){const loc=a.edN||0;if(e.n<loc){NV.vcv=-1}else if(e.n>loc){const L=cleanLines(e.L);edAppend(a,L.slice(-Math.min(e.n-loc,L.length)));a.edN=e.n}}}
+  const e=v.ed&&v.ed[id];if(e&&typeof e.n==='number'){const loc=a.edN||0;if(e.n<loc){vAskFull()}else if(e.n>loc){const L=cleanLines(e.L);edAppend(a,L.slice(-Math.min(e.n-loc,L.length)));a.edN=e.n}}}
  if(NV.rtTick-G.tick>15){G.tick=NV.rtTick-3;for(const a of AGS){const q=NV.q[a.id];while(q.length>1&&q[1].k<=G.tick)q.shift()}}}
-function viewStep(t){if(!NV.fetching&&t-NV.lastGet>3000)nvPull();
+function vAskFull(){const c=NV.vconn;if(c&&c.open&&Date.now()-NV.lastAsk>8000){NV.lastAsk=Date.now();try{c.send('full')}catch(e){}}}
+function vMsg(d){if(typeof d!=='string'||d.length<2||d.length>4e6)return;NV.lastData=Date.now();let o;try{o=nvParse(d.slice(1))}catch(e){return}if(!o||typeof o!=='object')return;
+ if(d[0]==='F'){if(applyFull(o))NV.vErr=''}else if(d[0]==='V'){if(!NV.loaded||o.cv!==NV.vcv){vAskFull();return}applyVivo(o);NV.vErr=''}}
+function vConnect(){const p=NV.vpeer;if(!p||p.destroyed||p.disconnected)return;if(NV.vconn&&NV.vconn.open)return;if(NV.vconn){try{NV.vconn.close()}catch(e){}}
+ const c=p.connect(NV.view.id,{reliable:true});NV.vconn=c;c.on('open',()=>{NV.vErr='';NV.lastData=Date.now()});c.on('data',vMsg);
+ const bye=()=>{if(NV.vconn!==c)return;NV.vconn=null;setTimeout(vConnect,3000)};c.on('close',bye);c.on('error',bye)}
+function viewStart(){loadPeer().then(()=>{let p;try{p=new Peer({debug:0})}catch(e){NV.vErr='este navegador não aceita o ao vivo';return}NV.vpeer=p;
+  p.on('open',()=>{NV.vErr='';vConnect()});
+  p.on('disconnected',()=>{setTimeout(()=>{if(!p.destroyed&&p.disconnected)try{p.reconnect()}catch(e){}},3000)});
+  p.on('error',e=>{const t=e&&e.type;if(t==='peer-unavailable'){NV.vErr='o tablet não tá com o ao vivo ligado agora. Esperando ele…';NV.vconn=null;setTimeout(vConnect,5000)}
+   else if(t==='browser-incompatible')NV.vErr='este navegador não aceita o ao vivo';
+   else{NV.vErr='sem internet agora, tentando de novo';if(p.destroyed){setTimeout(viewStart,8000)}}})})
+ .catch(()=>{NV.vErr='não consegui baixar a parte do ao vivo (sem internet?), tentando de novo';setTimeout(viewStart,15000)})}
+function viewStep(t){
+ if(NV.vconn&&NV.vconn.open&&NV.lastData&&Date.now()-NV.lastData>20000){NV.lastData=0;try{NV.vconn.close()}catch(e){}NV.vconn=null;setTimeout(vConnect,1000)}
  if(NV.loaded&&t>=NV.nextT){NV.nextT=t+TICK;if(G.tick<NV.rtTick){G.tick++;const now=performance.now();for(const a of AGS){const q=NV.q[a.id];while(q.length&&q[0].k<=G.tick)nvSetAg(a,q.shift(),now)}}}}
 
 /* ============ COMEÇO ============ */
@@ -1280,7 +1264,7 @@ let nextTick=performance.now()+400,lastF=0,lastUI=0,lastSave=0,lastMem=0;
 function frame(t){requestAnimationFrame(frame);
  // o tempo do mundo é fixo: 1 passo por segundo, sem acelerar
  let n=0;if(VIEW)viewStep(t);else{while(t>=nextTick&&n<3){worldTick();for(const a of AGS)agentTick(a);if(NV.dono)nvSample();nextTick+=TICK;n++}if(t-nextTick>5000)nextTick=t+TICK}
- if(NV.dono&&!NV.busy&&t>=NV.nextPush)nvPush(!NV.base||t-NV.lastFull>120000);if(t-NV.lastBadge>1000){NV.lastBadge=t;nvBadge()}
+ if(NV.dono&&t>=NV.nextPush)nvPush(t);if(t-NV.lastBadge>1000){NV.lastBadge=t;nvBadge()}
  const minDt=SET.eco?66:33;if(t-lastF<minDt)return;const dt=t-lastF;lastF=t;
  render(t);edStep(Math.min(dt,200));
  if(t-lastUI>350){lastUI=t;updCards()}
