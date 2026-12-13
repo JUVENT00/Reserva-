@@ -1214,7 +1214,7 @@ function nvCopy(txt,okMsg,inp){const done=()=>toast(okMsg,'#7ff0b4');
 $('nvCp').onclick=()=>{const L=nvLink();if(!L){toast('liga a nuvem primeiro');return}nvCopy(L,'✓ link copiado: manda pro celular e abre lá',$('nvL'))};
 $('nvRg').onclick=()=>nvCopy(NV_RULES,'✓ regras copiadas: cola em Realtime Database → Regras');
 function nvLeave(){nvSet(VKEY,null);location.replace(location.origin+location.pathname)}
-$('nvSair').onclick=nvLeave;$('nvW2').onclick=nvLeave;
+$('nvSair').onclick=nvLeave;addEventListener('hashchange',()=>{if(/[#&]ver=/.test(location.hash))location.reload()});$('nvW2').onclick=nvLeave;
 /* ---- lado de quem assiste ---- */
 const NOKEY=new Set(['__proto__','constructor','prototype']);
 function nvParse(str){return JSON.parse(String(str),(k,v)=>NOKEY.has(k)?undefined:typeof v==='string'?v.replace(/</g,'‹').replace(/>/g,'›'):v)}
@@ -1244,7 +1244,7 @@ function applyFull(d){if(!d||d.v!==1||!Array.isArray(d.ag)||!Array.isArray(d.obj
  NV.rtTick=G.tick;NV.lastAdv=Date.now();NV.vcv=d.cv;NV.loaded=true;document.body.classList.add('vok');
  if(FOC){focus(AGS.find(a=>a.id===FOC.id))}dirty.mem=dirty.dia=dirty.cards=true;updCards();return true}
 async function nvFetch(path){const r=await fetch(`${NV.view.db}/mundos/${NV.view.uid}/${path}.json`,{cache:'no-store'});
- if(!r.ok){const e=new Error();e.msg=r.status===401||r.status===403?'esse mundo não deixa assistir (confere as regras no Firebase)':'o banco deu erro '+r.status;throw e}return r.json()}
+ if(!r.ok){const e=new Error();e.msg=r.status===401||r.status===403?'esse mundo não deixa assistir (confere as regras no Firebase)':r.status===404?'não achei esse mundo: confere se o link tá inteiro':'o banco deu erro '+r.status;throw e}return r.json()}
 async function nvPull(){NV.fetching=true;try{const raw=await nvFetch('vivo');
   if(typeof raw!=='string'){NV.vErr='o tablet ainda não mandou o mundo. Liga a nuvem lá no tablet.';return}
   const v=nvParse(raw);if(!v||typeof v!=='object')return;
