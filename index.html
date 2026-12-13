@@ -174,6 +174,8 @@ body.vw:not(.vok) #nvW{display:flex}
     <h4 style="margin-top:14px">QUEM PENSA POR CADA UM</h4>
     <div class="row"><span class="who" style="color:var(--au)">Aurora</span><div class="seg" id="brA"></div></div>
     <div class="row"><span class="who" style="color:var(--mx)">Maximilian</span><div class="seg" id="brB"></div></div>
+    <div class="hint"><b>Auto</b>: usa o Gemini ou o Groq, o que estiver livre. Se um estourar o grátis, troca pro outro e volta sozinho mais tarde; se nenhum tiver livre, o cérebro próprio segura. As chamadas são espaçadas pro grátis durar o dia todo.</div>
+    <div class="hint nvok" id="apiS"></div>
     <div class="hint"><b>Próprio</b>: o cérebro deles mesmo, funciona sem internet. Com <b>Gemini</b> ou <b>Groq</b>, a IA de fora escreve o código de cada jogada, mas o que eles aprendem continua vindo só do que acontece no mundo. Uma chave serve pros dois, cada um com a sua memória.</div>
     <div class="two">
       <div>
@@ -739,13 +741,41 @@ Variáveis: vida, comida, agua, descanso, noite, dia, frio, calor. Pode usar if 
 Ações possíveis agora aqui do lado: ${acts||'nenhuma'}
 
 Responda SÓ com JSON: {"pensamento":"o que você pensa, em primeira pessoa, até 14 palavras","codigo":"o código"}`}
-function askLLM(ag){const prov=SET.brain[ag.id];ag.llm.busy=true;const{C}=decide(ag,true);const pr=llmPrompt(ag,C);
- (prov==='gemini'?gemCall(pr):groqCall(pr)).then(txt=>{let o;try{o=JSON.parse(String(txt).replace(/^```(json)?|```$/g,'').trim())}catch(e){const m=String(txt).match(/\{[\s\S]*\}/);o=m?JSON.parse(m[0]):{}}
+/* ---- quem tá livre: Gemini e Groq grátis, com orçamento pra durar o dia ---- */
+const PNAME={gemini:'Gemini',groq:'Groq',proprio:'próprio'},PICO={gemini:'✨',groq:'⚡',proprio:'🧠'};
+const AKEY='duasIlhas.apis';
+const hasKey=p=>!!(p==='gemini'?SET.gKey:p==='groq'?SET.qKey:'').trim();
+function apiLim(p){if(p==='gemini')return{rpm:8,day:240};const big=/70b|120b|maverick|scout|kimi|qwen3-32b/i.test(SET.qModel||'');return{rpm:24,day:big?110:400}}
+const API=(()=>{let o=null;try{o=JSON.parse(store&&store.getItem(AKEY)||'null')}catch(e){}const f=()=>({tok:null,t:0,last:0,pause:0,why:'',n:0,nd:''});o=o&&typeof o==='object'?o:{};return{gemini:Object.assign(f(),o.gemini),groq:Object.assign(f(),o.groq)}})();
+function apiSave(){if(!store||(typeof VIEW!=='undefined'&&VIEW))return;try{store.setItem(AKEY,JSON.stringify(API))}catch(e){}}
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+function apiFill(p){const a=API[p],L=apiLim(p),cap=Math.max(6,Math.round(L.day*.15)),now=Date.now();if(a.tok==null){a.tok=cap;a.t=now}
+ a.tok=Math.min(cap,a.tok+Math.max(0,now-a.t)*L.day/86400000);a.t=now;if(a.nd!==today()){a.nd=today();a.n=0}return cap}
+function apiFree(p){if(!hasKey(p))return false;const a=API[p];apiFill(p);const now=Date.now();return now>=a.pause&&a.tok>=1&&now-a.last>=60000/apiLim(p).rpm}
+function pickProv(ag){const m=SET.brain[ag.id];const L=m==='auto'?['groq','gemini']:m==='gemini'||m==='groq'?[m]:[];
+ const ok=L.filter(apiFree);if(!ok.length)return null;ok.sort((x,y)=>API[y].tok/apiFill(y)-API[x].tok/apiFill(x));return ok[0]}
+function untilPTMidnight(){try{const f=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'numeric',second:'numeric',hourCycle:'h23'}).formatToParts(new Date());const g=k=>+(f.find(x=>x.type===k)||{}).value||0;
+ return Math.max(60000,(86400-(g('hour')*3600+g('minute')*60+g('second')))*1000+60000)}catch(e){return 6*3600000}}
+function hint429(msg){msg=String(msg||'');let m=msg.match(/retry in ([\d.]+)\s*s/i);if(m)return(+m[1]+2)*1000;
+ m=msg.match(/try again in (?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:([\d.]+)s)?/i);if(m&&(m[1]||m[2]||m[3]))return((+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0)+2)*1000;return 0}
+function apiFail(p,e){const a=API[p],st=e.status,msg=String(e.message||'');let why,ms;
+ if(st===429){const daily=/per ?day|perday|daily|RPD|TPD|tokens per day|requests per day/i.test(msg);const h=hint429(msg);
+  ms=daily?(p==='gemini'?untilPTMidnight():(h||3600000)):(h||65000);why=daily?'acabou o grátis de hoje':'limite por minuto';a.tok=0}
+ else if(st===400||st===401||st===403){ms=30*60000;why='chave com problema'}
+ else{ms=2*60000;why='sem conexão'}
+ a.pause=Date.now()+Math.min(ms,26*3600000);a.why=why;apiSave();return why}
+const hhmmL=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+function apiStatus(){const el=$('apiS');if(!el)return;const out=[];for(const p of['groq','gemini']){if(!hasKey(p)){out.push(`${PICO[p]} ${PNAME[p]}: sem chave`);continue}
+ const a=API[p];apiFill(p);const now=Date.now();out.push(`${PICO[p]} ${PNAME[p]}: ${now<a.pause?`em pausa até ${hhmmL(a.pause)} (${a.why})`:'livre'} · ${a.n} jogada${a.n===1?'':'s'} hoje`)}
+ el.textContent=out.join('   ·   ')}
+function askLLM(ag,prov){ag.llm.busy=true;const a=API[prov];apiFill(prov);a.tok-=1;a.last=Date.now();a.n++;apiSave();const{C}=decide(ag,true);const pr=llmPrompt(ag,C);
+ (prov==='gemini'?gemCall(pr):groqCall(pr)).then(txt=>{if(API[prov].why){API[prov].why='';apiSave()}let o;try{o=JSON.parse(String(txt).replace(/^```(json)?|```$/g,'').trim())}catch(e){const m=String(txt).match(/\{[\s\S]*\}/);try{o=m?JSON.parse(m[0]):{}}catch(e2){o={}}}
   let code=String(o.codigo||o.code||'').replace(/\r/g,'').trim();const th=String(o.pensamento||'...').replace(/\n/g,' ').slice(0,140);
-  if(!code)throw new Error('veio sem código');try{parse(tokenize(code))}catch(e){throw new Error('código com erro: '+e.message)}
+  if(!code)throw Object.assign(new Error('veio sem código'),{mine:1});try{parse(tokenize(code))}catch(e){throw Object.assign(new Error('código com erro: '+e.message),{mine:1})}
   ag.llm.queued={src:'// '+th+'\n'+code,th,prov};ag.llm.busy=false;ag.llm.next=performance.now()+SET.iv*1000})
- .catch(e=>{ag.llm.busy=false;const st=e.status;const msg=st===429?'limite grátis estourou, espero um pouco':st===400||st===401||st===403?'chave inválida ou sem permissão':(e.message||'erro de rede');
-  logLines(ag,[{c:'o-bad',t:`⚠ ${prov}: ${msg}. Meu cérebro próprio assume por enquanto.`}]);ag.llm.cool=performance.now()+(st===429?60000:25000)})}
+ .catch(e=>{ag.llm.busy=false;if(e.mine){ag.llm.cool=performance.now()+8000;return}const why=apiFail(prov,e);
+  const other=SET.brain[ag.id]==='auto'?['groq','gemini'].find(q=>q!==prov&&hasKey(q)&&Date.now()>=API[q].pause):null;
+  logLines(ag,[{c:'o-bad',t:`⚠ ${PNAME[prov]}: ${why}, volta ${hhmmL(API[prov].pause)}. ${other?'Troco pro '+PNAME[other]+'.':'Meu cérebro próprio segura por enquanto.'}`}])})}
 
 /* ============ LOOP DE CADA UM ============ */
 function agentTick(ag){
@@ -765,18 +795,18 @@ function agentTick(ag){
   if(ag.vida<=0){die(ag);return}}
  else{upkeep(ag);see(ag);feelLearn(ag);if(ag.vida<=0){die(ag);return}}
  // 2) pensa e escreve o próximo código
- const mode=SET.brain[ag.id],key=mode==='gemini'?SET.gKey:mode==='groq'?SET.qKey:'';
- if(mode!=='proprio'&&key.trim()&&performance.now()>=ag.llm.cool){
+ const mode=SET.brain[ag.id],usable=mode==='auto'?hasKey('gemini')||hasKey('groq'):(mode==='gemini'||mode==='groq')&&hasKey(mode);
+ if(usable&&performance.now()>=ag.llm.cool){
   if(ag.plan&&ag.plan.llm){const c=planStep(ag);if(c){queue(ag,c.src,c.th,false,true);return}ag.plan=null}
   if(ag.llm.queued){const q=ag.llm.queued;ag.llm.queued=null;queue(ag,q.src,q.th,q.prov,true);if(/ir\(|explorar\(/.test(q.src))ag.planLLM=true;return}
-  if(!ag.llm.busy&&performance.now()>=ag.llm.next)askLLM(ag);
-  if(spd()===1){ag.icon='💭';ag.think='pensando...';if(ag.pose==='walk')ag.pose='stand';return}}
+  if(!ag.llm.busy&&performance.now()>=ag.llm.next){const pv=pickProv(ag);if(pv)askLLM(ag,pv)}
+  if(ag.llm.busy&&spd()===1){ag.icon='💭';ag.think='pensando...';if(ag.pose==='walk')ag.pose='stand';return}}
  const c=decide(ag);ag.restRun=c.kind==='rest'?(ag.restRun||0)+1:0;const th=thought(ag,c);if((c.kind==='act'&&c.unk)&&ag.br.bud>=1)ag.br.bud-=1;
  const lines=codegen(ag,c,th);const src=lines.join('\n');
  if(c.kind==='go'||c.kind==='near'||c.kind==='explore'){if(!ag.plan||ag.plan.tile!==c.tile)ag.plan={kind:c.kind==='explore'?'explore':'go',tile:c.tile,T:c.T,R:c.kind==='near'?(ag.feel==='frio'?2:1):1,started:false,steps:0}}else ag.plan=null;
  ag.icon=iconOf(ag,c);queue(ag,src,th,false,false);if(ag.plan)ag.plan.started=true}
 function planStep(ag){const p=ag.plan;const bf=bfs(ag);const ap=p.kind==='explore'?{d:bf.dist[p.tile],t:p.tile}:approach(bf,p.tile,p.R||1);if(ap.d<=0)return null;const d=firstStep(bf,ap.t);if(!d)return null;return{src:`andar("${d}");`,th:ag.think}}
-function queue(ag,src,th,prov,llm){if(th&&th!==ag.lastThought){ag.think=th;ag.lastThought=th}ag.pend={src,llm,prov};edPush(ag,src,prov);if(ag.plan&&llm)ag.plan.llm=true}
+function queue(ag,src,th,prov,llm){ag.bn=prov||(llm&&ag.bn)||'proprio';if(th&&th!==ag.lastThought){ag.think=th;ag.lastThought=th}ag.pend={src,llm,prov};edPush(ag,src,prov);if(ag.plan&&llm)ag.plan.llm=true}
 
 /* ============ SPRITES ============ */
 function mk(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
@@ -1040,7 +1070,8 @@ function cardHTML(a){return`<div class="ch"><img class="pt" src="${PS[a.id].port
 const bar=(c,l)=>`<div class="bb ${c}"><div class="l"><span>${l}</span><span></span></div><div class="t"><i></i></div></div>`;
 function setBars(root,a){const v=[a.vida,a.comida,a.agua,a.descanso];root.querySelectorAll('.bb').forEach((b,k)=>{b.querySelector('i').style.width=clamp(v[k],0,100)+'%';b.querySelector('.l span:last-child').textContent=Math.round(v[k])})}
 function status(a){if(!a.alive)return'💀 morreu… volta já';const per=a.pose==='sleep'?'dormindo':a.feel?(a.feel==='frio'?'com frio':'com calor'):a.agua<30?'com sede':a.comida<30?'com fome':a.descanso<25?'com sono':a.plan?(a.plan.kind==='explore'?'explorando':'indo pra algum lugar'):'de boa';
- return`vida ${a.br.gen} · ${fmtAge(G.tick-a.born)} · ${per}`}
+ const bn=a.bn||'proprio',show=bn!=='proprio'||(SET.brain[a.id]!=='proprio'&&(VIEW||hasKey('gemini')||hasKey('groq')));
+ return`vida ${a.br.gen} · ${fmtAge(G.tick-a.born)} · ${per}${show?' · '+PICO[bn]+' '+PNAME[bn]:''}`}
 function updCards(){[['cA',AGS[0]],['cB',AGS[1]]].forEach(([id,a])=>{const el=$(id);setBars(el,a);el.querySelector('[data-r=sub]').textContent=status(a);el.querySelector('[data-r=th]').textContent=a.alive?(a.think?'“'+a.think+'”':''):'...'});
  [['mA',AGS[0]],['mB',AGS[1]]].forEach(([id,a])=>{if(!a.miniDirty)return;a.miniDirty=false;const el=$(id);const ls=(a.edLines||[]).filter(l=>!l.sep).slice(-5);
   el.innerHTML=`<div class="hd" style="color:${a.p.col}">${a.p.short.toUpperCase()} · CÓDIGO</div>`+ls.map(l=>`<div class="r ${l.out?l.c:''}">${l.out?esc('  '+l.t):hl(l.t)}</div>`).join('')});
@@ -1096,12 +1127,12 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.que
  if(b.dataset.p==='mem')renderMem();if(b.dataset.p==='dia')renderDia();if(b.dataset.p==='code')scrollEd()});
 
 /* ============ CONFIGURAÇÕES ============ */
-const SET={brain:{aurora:'proprio',max:'proprio'},gKey:'',gModel:'gemini-flash-latest',qKey:'',qModel:'llama-3.3-70b-versatile',iv:9,eco:false,speed:1};
+const SET={brain:{aurora:'auto',max:'auto'},bv:2,gKey:'',gModel:'gemini-flash-latest',qKey:'',qModel:'llama-3.3-70b-versatile',iv:9,eco:false,speed:1};
 const SPEEDS=[1,2,5,10];
 const spd=()=>{const v=VIEW?NV.vsp:SET.speed;return SPEEDS.includes(v)?v:1};
-const BRN=[['proprio','PRÓPRIO'],['gemini','GEMINI'],['groq','GROQ']];
+const BRN=[['auto','AUTO'],['proprio','PRÓPRIO'],['gemini','GEMINI'],['groq','GROQ']];
 function syncCfg(){[['brA','aurora'],['brB','max']].forEach(([id,ag])=>{const el=$(id);el.innerHTML='';BRN.forEach(([k,l])=>{const b=document.createElement('button');b.className='btn'+(SET.brain[ag]===k?' on':'');b.textContent=l;b.onclick=()=>{SET.brain[ag]=k;syncCfg();save()};el.appendChild(b)})});
- $('gK').value=SET.gKey;$('gM').value=SET.gModel;$('qK').value=SET.qKey;$('qM').value=SET.qModel;$('eco').classList.toggle('on',SET.eco);velUI()}
+ $('gK').value=SET.gKey;$('gM').value=SET.gModel;$('qK').value=SET.qKey;$('qM').value=SET.qModel;$('eco').classList.toggle('on',SET.eco);velUI();apiStatus()}
 $('gear').onclick=()=>{syncCfg();$('cfgW').classList.add('on')};$('cfgX').onclick=()=>$('cfgW').classList.remove('on');
 $('cfgW').addEventListener('click',e=>{if(e.target.id==='cfgW')$('cfgW').classList.remove('on')});
 $('gK').oninput=e=>{SET.gKey=e.target.value;save()};$('qK').oninput=e=>{SET.qKey=e.target.value;save()};
@@ -1109,7 +1140,7 @@ $('gM').onchange=e=>{SET.gModel=e.target.value.trim()||'gemini-flash-latest';gNo
 document.querySelectorAll('.eye').forEach(b=>b.onclick=()=>{const i=$(b.dataset.t);i.type=i.type==='password'?'text':'password'});
 $('eco').onclick=()=>{SET.eco=!SET.eco;syncCfg();resize();save()};
 async function testLLM(btn,fn,has){const b=$(btn),orig=b.textContent;if(!has()){b.textContent='COLA A CHAVE PRIMEIRO';setTimeout(()=>b.textContent=orig,1800);return}b.textContent='TESTANDO...';
- try{await fn('Responda só com JSON {"ok":true}');b.textContent='✓ FUNCIONOU';AGS.forEach(a=>a.llm.cool=0)}catch(e){b.textContent='✗ '+(e.status===429?'limite atingido':e.status===400||e.status===401||e.status===403?'chave inválida':'sem conexão')}setTimeout(()=>{b.textContent=orig;syncCfg()},3500)}
+ try{await fn('Responda só com JSON {"ok":true}');b.textContent='✓ FUNCIONOU';AGS.forEach(a=>a.llm.cool=0);{const pv=fn===gemCall?'gemini':'groq';API[pv].pause=0;API[pv].why='';API[pv].tok=Math.max(API[pv].tok||0,1);apiSave()}}catch(e){b.textContent='✗ '+(e.status===429?'limite atingido':e.status===400||e.status===401||e.status===403?'chave inválida':'sem conexão')}setTimeout(()=>{b.textContent=orig;syncCfg()},3500)}
 $('gT').onclick=()=>testLLM('gT',gemCall,()=>SET.gKey.trim());$('qT').onclick=()=>testLLM('qT',groqCall,()=>SET.qKey.trim());
 function armed(id,label,fn){const b=$(id);b.onclick=()=>{if(b.dataset.arm){delete b.dataset.arm;b.textContent=label;fn();$('cfgW').classList.remove('on')}else{b.dataset.arm=1;b.textContent='TOCA DE NOVO PRA CONFIRMAR';setTimeout(()=>{delete b.dataset.arm;b.textContent=label},2600)}}}
 armed('rA','APAGAR MEMÓRIA DA AURORA',()=>resetBrain('aurora'));armed('rB','APAGAR MEMÓRIA DO MAX',()=>resetBrain('max'));
@@ -1162,7 +1193,7 @@ function nvAgFull(a){return{id:a.id,x:a.x,y:a.y,dir:a.dir,pose:a.pose,vida:a.vid
  veste:a.veste||null,vesteDur:a.vesteDur||0,vpl:a.plan?a.plan.kind:'',lnNo:a.lnNo,edN:a.edN||0,edLines:(a.edLines||[]).slice(-90)}}
 function nvSample(){for(const a of AGS){const id=a.id,L=NV.samp[id];
  const s={k:G.tick,x:a.x,y:a.y,d:a.dir,p:a.pose,v:Math.round(a.vida),c:Math.round(a.comida),a:Math.round(a.agua),r:Math.round(a.descanso),al:a.alive?1:0,b:a.born,g:a.br.gen,
-  th:a.think||'',inv:a.inv.join(','),ve:a.veste||'',fe:a.feel||'',pl:a.plan?a.plan.kind:''};
+  th:a.think||'',inv:a.inv.join(','),ve:a.veste||'',fe:a.feel||'',pl:a.plan?a.plan.kind:'',bn:a.bn||'proprio'};
  if(a.hurtT>(NV.hT[id]||0)){s.h=1;NV.hT[id]=a.hurtT}if(a.anim&&a.anim.t>(NV.aT[id]||0)){s.it=a.anim.it;NV.aT[id]=a.anim.t}
  L.push(s);while(L.length>12+spd()*5)L.shift()}}
 function nvSend(str){for(const c of NV.conns){try{if(c.open)c.send(str);else NV.conns.delete(c)}catch(e){NV.conns.delete(c)}}}
@@ -1172,7 +1203,7 @@ function nvPush(t){NV.nextPush=t+2000;if(!NV.conns.size)return;
    NV.seed=G.seed;NV.lastFull=t;nvSend('F'+JSON.stringify({v:1,cv:NV.cv,seed:G.seed,tick:G.tick,sp:spd(),brain:SET.brain,BR,ag:AGS.map(nvAgFull),obj:W.obj,resp:W.resp}))}
   const od={};for(let i=0;i<N;i++){const o=W.obj[i]===undefined?null:W.obj[i];if(JSON.stringify(o)!==NV.base[i])od[i]=o}
   const ed={};for(const a of AGS){const n=a.edN||0,S=NV.sent[a.id],from=Math.min(S[1],n),L=a.edLines||[];const k=Math.min(L.length,40,Math.max(0,n-from));ed[a.id]={n,L:k?L.slice(-k):[]};S[1]=S[0];S[0]=n}
-  const SS={},FL=['d','p','v','c','a','r','al','b','g','th','inv','ve','fe','pl'];
+  const SS={},FL=['d','p','v','c','a','r','al','b','g','th','inv','ve','fe','pl','bn'];
   for(const a of AGS){const L=NV.samp[a.id].filter(x=>x.k>NV.pk[1]);SS[a.id]=L.map((x,i)=>{if(!i)return x;const o={},pv=L[i-1];for(const k in x)if(!FL.includes(k)||x[k]!==pv[k])o[k]=x[k];return o})}
   nvSend('V'+JSON.stringify({cv:NV.cv,tick:G.tick,sp:spd(),brain:SET.brain,s:SS,ed,od}));NV.pk=[G.tick,NV.pk[0]];NV.okAt=Date.now()}catch(e){}}
 function nvStatus(){const el=$('nvS');if(!el)return;$('nvL').value=NV.dono?nvLink():'';
@@ -1186,7 +1217,7 @@ function nvBadge(){const b=$('nvB');
   const s2=$('nvS2');if(s2)s2.textContent=NV.vErr?'✗ '+NV.vErr:!NV.loaded?'conectando…':live?'● chegando ao vivo.':`O tablet não manda nada há ${fmtAgo(ago)}. Ele precisa ficar com a tela ligada e o jogo aberto.`;
   if(!NV.loaded)$('nvWt').textContent=NV.vErr||'conectando no tablet…';return}
  if(NV.dono){const ok=NV.open&&!NV.err;b.className='on'+(ok?'':' off');b.innerHTML=ok?'<i></i>AO VIVO'+(NV.conns.size?' · '+NV.conns.size+' 👁':''):'📡 RELIGANDO'}else b.className='';
- if($('cfgW').classList.contains('on'))nvStatus()}
+ if($('cfgW').classList.contains('on')){nvStatus();apiStatus()}}
 function fmtAgo(s){s=Math.round(s);return s<90?s+' segundos':s<5400?Math.round(s/60)+' minutos':Math.round(s/3600)+' horas'}
 function nvStart(){if(VIEW){document.body.classList.add('vw');FOC=null;viewStart();return}
  if(NV.cfg.on){NV.dono=true;hostStart()}nvStatus()}
@@ -1213,13 +1244,13 @@ function nvSetAg(a,s,now){const has=k=>s[k]!==undefined;
  if(has('al')){const al=!!s.al;if(a.alive&&!al)a.deadAt=now;a.alive=al}if(typeof s.b==='number')a.born=s.b;if(typeof s.g==='number')a.br.gen=s.g;
  if(has('th'))a.think=typeof s.th==='string'?s.th.slice(0,200):'';if(has('inv'))a.inv=typeof s.inv==='string'&&s.inv?s.inv.split(',').filter(okIt).slice(0,4):[];
  if(has('ve'))a.veste=okIt(s.ve)?s.ve:null;if(has('fe'))a.feel=s.fe==='frio'||s.fe==='calor'?s.fe:null;if(has('pl'))a.plan=s.pl?{kind:s.pl==='explore'?'explore':'go'}:null;
- if(s.h)a.hurtT=now;if(okIt(s.it))a.anim={k:'item',it:s.it,t:now};a.miniDirty=true}
+ if(has('bn'))a.bn=['proprio','gemini','groq'].includes(s.bn)?s.bn:'proprio';if(s.h)a.hurtT=now;if(okIt(s.it))a.anim={k:'item',it:s.it,t:now};a.miniDirty=true}
 function edAppend(a,lines){a.edLines=a.edLines||[];a.edLines.push(...lines);trimEd(a);if(a===FOC)edQueue.push(...lines);a.miniDirty=true;dirty.cards=true}
 function applyFull(d){if(!d||d.v!==1||!Array.isArray(d.ag)||!Array.isArray(d.obj)||d.obj.length!==N)return false;
  const sd=num(d.seed,0)|0;if(sd!==G.seed||!NV.loaded){G.seed=sd;SEAS.length=0;nearSeaTiles.c=null;genWorld(G.seed);bakeBG()}
  vSp(d.sp);G.tick=Math.max(0,num(d.tick,0)|0);lastDay=dayN();
  NV.vbase=d.obj.map(o=>o&&typeof o==='object'&&typeof o.t==='string'?o:null);W.obj=NV.vbase.slice();W.resp=[];
- if(d.brain)for(const id of['aurora','max'])if(['proprio','gemini','groq'].includes(d.brain[id]))SET.brain[id]=d.brain[id];
+ if(d.brain)for(const id of['aurora','max'])if(['auto','proprio','gemini','groq'].includes(d.brain[id]))SET.brain[id]=d.brain[id];
  for(const id of['aurora','max']){const b=freshBrain(id),src=d.BR&&d.BR[id];if(src&&typeof src==='object')for(const k of Object.keys(b))if(src[k]!==undefined&&typeof src[k]===typeof b[k]&&Array.isArray(src[k])===Array.isArray(b[k]))b[k]=src[k];
   if(!Array.isArray(b.known)||b.known.length!==N)b.known=new Array(N).fill(-1);b.lives=(b.lives||[]).filter(l=>l&&typeof l==='object').map(l=>({...l,g:num(l.g,0),s:num(l.s,0),c:String(l.c||'').replace(/["'`]/g,'')}));BR[id]=b}
  const now=performance.now();
@@ -1263,7 +1294,7 @@ function setVel(v){if(VIEW){toast('quem escolhe a velocidade é o tablet');retur
 $('vel').onclick=()=>{if(VIEW){toast('quem escolhe a velocidade é o tablet');return}const i=SPEEDS.indexOf(spd());setVel(SPEEDS[(i+1)%SPEEDS.length])};
 /* ============ COMEÇO ============ */
 const D0=load();
-if(D0){G.seed=D0.seed;G.tick=D0.tick;Object.assign(SET,D0.SET);SET.brain=Object.assign({aurora:'proprio',max:'proprio'},D0.SET&&D0.SET.brain)}
+if(D0){G.seed=D0.seed;G.tick=D0.tick;Object.assign(SET,D0.SET);SET.brain=Object.assign({aurora:'auto',max:'auto'},D0.SET&&D0.SET.brain);if(SET.bv!==2){SET.bv=2;SET.brain={aurora:'auto',max:'auto'}}}
 genWorld(G.seed);
 if(D0&&Array.isArray(D0.obj)&&D0.obj.length===N){W.obj=D0.obj;W.resp=D0.resp||[]}
 for(const id of['aurora','max']){BR[id]=freshBrain(id);if(D0&&D0.BR&&D0.BR[id]){Object.assign(BR[id],D0.BR[id]);if(!Array.isArray(BR[id].known)||BR[id].known.length!==N)BR[id].known=new Array(N).fill(-1)}}
