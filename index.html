@@ -104,6 +104,7 @@ input{width:100%;background:#0a1424;border:1px solid #23354f;color:var(--tx);bor
 input[type=range]{padding:0}
 textarea{width:100%;background:#0a1424;border:1px solid #23354f;color:var(--tx);border-radius:9px;padding:8px;font-size:12px;font-family:monospace;resize:vertical;-webkit-user-select:text;user-select:text}
 body.vw .noview{display:none}body:not(.vw) .onlyview{display:none}
+#vel{font-weight:900;font-size:12px;letter-spacing:.04em;padding:0 10px;min-width:52px}#vel.fast{color:#ffd36b;border-color:rgba(255,211,107,.45);box-shadow:0 0 12px rgba(255,190,60,.25)}body.vw #vel{opacity:.75}
 #nvB{display:none;font-size:10.5px;font-weight:900;letter-spacing:.06em;padding:3px 8px;border-radius:999px;background:rgba(40,190,120,.16);color:#7ff0b4;border:1px solid rgba(110,240,170,.35)}
 #nvB.on{display:inline-block}#nvB.off{background:rgba(240,170,60,.14);color:#ffcf7a;border-color:rgba(255,200,110,.35)}
 #nvB i{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:1px;animation:nvp 1.4s infinite}
@@ -132,6 +133,7 @@ body.vw:not(.vok) #nvW{display:flex}
   <div id="logo">DUAS ILHAS</div>
   <div id="clk"></div>
   <span id="nvB"></span>
+  <button class="btn" id="vel" title="velocidade">▶ 1x</button>
   <button class="btn" id="gear" title="cérebros">⚙</button>
 </div>
 <div class="card gl" id="cA"></div>
@@ -190,9 +192,12 @@ body.vw:not(.vok) #nvW{display:flex}
       </div>
     </div>
     <div class="hint">As chaves ficam salvas só neste aparelho. Se der erro ou estourar o limite grátis, o cérebro próprio assume sozinho.</div>
+    <h4 style="margin-top:14px">VELOCIDADE DO MUNDO</h4>
+    <div class="row" id="velR"></div>
+    <div class="hint" id="velH"></div>
     <h4 style="margin-top:14px">TELA</h4>
     <div class="row"><button class="btn" style="flex:1" id="eco">MODO AQUÁRIO (MAIS LEVE)</button></div>
-    <div class="hint">Gasta menos bateria pra deixar o tablet rodando direto. O tempo do mundo é sempre o mesmo: 1 dia lá dentro dura 12 minutos.</div>
+    <div class="hint">Gasta menos bateria pra deixar o tablet rodando direto.</div>
     <h4 style="margin-top:14px">RECOMEÇAR</h4>
     <div class="row"><button class="btn" style="flex:1" id="rA">APAGAR MEMÓRIA DA AURORA</button><button class="btn" style="flex:1" id="rB">APAGAR MEMÓRIA DO MAX</button></div>
     <div class="row"><button class="btn" style="flex:1;color:#ff9aac;border-color:#5b2a38" id="rW">MUNDO NOVO E TUDO DO ZERO</button></div>
@@ -765,7 +770,7 @@ function agentTick(ag){
   if(ag.plan&&ag.plan.llm){const c=planStep(ag);if(c){queue(ag,c.src,c.th,false,true);return}ag.plan=null}
   if(ag.llm.queued){const q=ag.llm.queued;ag.llm.queued=null;queue(ag,q.src,q.th,q.prov,true);if(/ir\(|explorar\(/.test(q.src))ag.planLLM=true;return}
   if(!ag.llm.busy&&performance.now()>=ag.llm.next)askLLM(ag);
-  ag.icon='💭';ag.think='pensando...';if(ag.pose==='walk')ag.pose='stand';return}
+  if(spd()===1){ag.icon='💭';ag.think='pensando...';if(ag.pose==='walk')ag.pose='stand';return}}
  const c=decide(ag);ag.restRun=c.kind==='rest'?(ag.restRun||0)+1:0;const th=thought(ag,c);if((c.kind==='act'&&c.unk)&&ag.br.bud>=1)ag.br.bud-=1;
  const lines=codegen(ag,c,th);const src=lines.join('\n');
  if(c.kind==='go'||c.kind==='near'||c.kind==='explore'){if(!ag.plan||ag.plan.tile!==c.tile)ag.plan={kind:c.kind==='explore'?'explore':'go',tile:c.tile,T:c.T,R:c.kind==='near'?(ag.feel==='frio'?2:1):1,started:false,steps:0}}else ag.plan=null;
@@ -918,7 +923,7 @@ function resize(){DPR=SET.eco?1:Math.min(2,window.devicePixelRatio||1);CW=Math.m
 addEventListener('resize',()=>setTimeout(resize,50));
 function viewRect(){const side=document.getElementById('side').getBoundingClientRect();const port=innerHeight>innerWidth;
  if(FOC){if(port)return{x:0,y:0,w:CW,h:Math.max(80,(side.top-8)*DPR)};return{x:0,y:0,w:Math.max(80,(innerWidth-Math.min(innerWidth*.42,400)-20)*DPR),h:CH}}return{x:0,y:0,w:CW,h:CH}}
-function camTarget(){const v=viewRect();if(FOC){const a=FOC,t=performance.now(),k=clamp((t-a.mt)/600,0,1);const px=(a.px+(a.x-a.px)*k)*TS+8,py=(a.py+(a.y-a.py)*k)*TS+8;cam.ts=Math.max(v.h/(9*TS),v.w/(15*TS))*cam.fz;cam.tx=px;cam.ty=py-TS*.4}
+function camTarget(){const v=viewRect();if(FOC){const a=FOC,t=performance.now(),k=clamp((t-a.mt)/(600/spd()),0,1);const px=(a.px+(a.x-a.px)*k)*TS+8,py=(a.py+(a.y-a.py)*k)*TS+8;cam.ts=Math.max(v.h/(9*TS),v.w/(15*TS))*cam.fz;cam.tx=px;cam.ty=py-TS*.4}
  else{const bx0=1.5*TS,bx1=(TW-1.5)*TS,by0=2.5*TS,by1=(TH-1.5)*TS;const base=Math.min(v.w/(bx1-bx0),v.h/(by1-by0));cam.ts=base*cam.oz;const hw=v.w/2/cam.ts,hh=v.h/2/cam.ts,cx=(bx0+bx1)/2,cy=(by0+by1)/2;
   const lx=Math.max(0,WPX/2-hw),ly=Math.max(0,WPY/2-hh);cam.panX=clamp(cam.panX,WPX/2-cx-lx,WPX/2-cx+lx);cam.panY=clamp(cam.panY,WPY/2-cy-ly,WPY/2-cy+ly);if(cam.oz<=1.001){cam.panX*=.85;cam.panY*=.85}
   cam.tx=cx+cam.panX;cam.ty=cy+cam.panY}}
@@ -939,7 +944,7 @@ function drawObj(i,t){const o=W.obj[i];if(!o)return;const X=ix(i)*TS,Y=iy(i)*TS;
   case'aguaviva':s=SP.aguaviva;break;case'caranguejo':s=SP.crab[Math.floor(t*2.5+i)%2];break;case'galho_seco':s=SP.galho_seco;break;case'coco_chao':s=SP.coco_chao;break;
   case'muda':s=SP.muda;break;case'capim':s=SP.capim[o.fr?0:1];break;case'folhagem':s=SP.folhagem[o.fr?0:1];break;case'cabana':s=SP.cabana;break;case'abrigo':s=SP.abrigo;break;case'fogueira':drawFire(ix(i),iy(i),t+i);return}
  if(s)ctx.drawImage(s.c,X+s.ox,Y+s.oy)}
-function drawPerson(a,t){const P=PS[a.id];const k=clamp((t-a.mt)/650,0,1),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;let x=(a.px+(a.x-a.px)*e)*TS,y=(a.py+(a.y-a.py)*e)*TS;
+function drawPerson(a,t){const P=PS[a.id];const k=clamp((t-a.mt)/(650/spd()),0,1),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;let x=(a.px+(a.x-a.px)*e)*TS,y=(a.py+(a.y-a.py)*e)*TS;
  if(t-a.bumpT<240&&a.bumpDir){const b=Math.sin((t-a.bumpT)/240*Math.PI)*3;x+=DIRS[a.bumpDir][0]*b;y+=DIRS[a.bumpDir][1]*b}
  const walking=k<1&&(a.px!==a.x||a.py!==a.y);x=Math.round(x);y=Math.round(y);
  ctx.globalAlpha=a.alive?1:clamp(1-(t-a.deadAt)/3000,.25,1);
@@ -1024,7 +1029,7 @@ let edQueue=[],typing=null;
 function edRow(l){const d=document.createElement('div');if(l.sep){d.className='sep';d.textContent=l.t;return d}d.className='L';d.innerHTML=`<span class="n">${l.code?l.n:''}</span><span class="c ${l.out?l.c:''}"></span>`;if(l.out)d.lastChild.textContent='  '+l.t;else d.lastChild.innerHTML=hl(l.t);return d}
 function edRebuild(){ED.innerHTML='';edQueue=[];typing=null;if(!FOC)return;const L2=(FOC.edLines||[]).slice(-140);const fr=document.createDocumentFragment();L2.forEach(l=>fr.appendChild(edRow(l)));ED.appendChild(fr);scrollEd()}
 function scrollEd(){const p=$('p-code');if(p.classList.contains('on'))p.scrollTop=p.scrollHeight}
-function edStep(dt){if(!FOC)return;let budget=Math.max(1,Math.round(dt*(edQueue.length>6?220:edQueue.length>2?70:38)/1000));
+function edStep(dt){if(!FOC)return;if(edQueue.length>24){if(typing){typing.row.lastChild.innerHTML=hl(typing.t);typing.row.lastChild.classList.remove('cur');typing=null}while(edQueue.length>8){ED.appendChild(edRow(edQueue.shift()));while(ED.childNodes.length>180)ED.removeChild(ED.firstChild)}scrollEd()}let budget=Math.max(1,Math.round(dt*(edQueue.length>6?220:edQueue.length>2?70:38)/1000));
  while(budget>0&&(typing||edQueue.length)){if(!typing){const l=edQueue.shift();const row=edRow(l);ED.appendChild(row);while(ED.childNodes.length>180)ED.removeChild(ED.firstChild);
    if(l.code&&!/^\s*$/.test(l.t)){row.lastChild.innerHTML='';typing={row,t:l.t,i:0}}else{scrollEd();continue}}
   const n=Math.min(budget,typing.t.length-typing.i);typing.i+=n;budget-=n;const c=typing.row.lastChild;c.innerHTML=hl(typing.t.slice(0,typing.i));c.classList.toggle('cur',typing.i<typing.t.length);if(typing.i>=typing.t.length){c.classList.remove('cur');typing=null}scrollEd()}}
@@ -1091,10 +1096,12 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.que
  if(b.dataset.p==='mem')renderMem();if(b.dataset.p==='dia')renderDia();if(b.dataset.p==='code')scrollEd()});
 
 /* ============ CONFIGURAÇÕES ============ */
-const SET={brain:{aurora:'proprio',max:'proprio'},gKey:'',gModel:'gemini-flash-latest',qKey:'',qModel:'llama-3.3-70b-versatile',iv:9,eco:false};
+const SET={brain:{aurora:'proprio',max:'proprio'},gKey:'',gModel:'gemini-flash-latest',qKey:'',qModel:'llama-3.3-70b-versatile',iv:9,eco:false,speed:1};
+const SPEEDS=[1,2,5,10];
+const spd=()=>{const v=VIEW?NV.vsp:SET.speed;return SPEEDS.includes(v)?v:1};
 const BRN=[['proprio','PRÓPRIO'],['gemini','GEMINI'],['groq','GROQ']];
 function syncCfg(){[['brA','aurora'],['brB','max']].forEach(([id,ag])=>{const el=$(id);el.innerHTML='';BRN.forEach(([k,l])=>{const b=document.createElement('button');b.className='btn'+(SET.brain[ag]===k?' on':'');b.textContent=l;b.onclick=()=>{SET.brain[ag]=k;syncCfg();save()};el.appendChild(b)})});
- $('gK').value=SET.gKey;$('gM').value=SET.gModel;$('qK').value=SET.qKey;$('qM').value=SET.qModel;$('eco').classList.toggle('on',SET.eco)}
+ $('gK').value=SET.gKey;$('gM').value=SET.gModel;$('qK').value=SET.qKey;$('qM').value=SET.qModel;$('eco').classList.toggle('on',SET.eco);velUI()}
 $('gear').onclick=()=>{syncCfg();$('cfgW').classList.add('on')};$('cfgX').onclick=()=>$('cfgW').classList.remove('on');
 $('cfgW').addEventListener('click',e=>{if(e.target.id==='cfgW')$('cfgW').classList.remove('on')});
 $('gK').oninput=e=>{SET.gKey=e.target.value;save()};$('qK').oninput=e=>{SET.qKey=e.target.value;save()};
@@ -1125,7 +1132,7 @@ const PJ_SRI='sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pY
 const PID=/^ilhas[a-z0-9]{12,24}$/;
 const NV={cfg:null,dono:false,peer:null,conns:new Set(),open:false,needFull:true,nextPush:0,lastFull:-1e9,lastBadge:0,base:null,cv:0,seed:null,err:'',okAt:0,retryH:0,
  samp:{aurora:[],max:[]},pk:[-1,-1],sent:{aurora:[0,0],max:[0,0]},hT:{},aT:{},
- view:null,vpeer:null,vconn:null,lastData:0,lastAsk:0,lastAdv:0,vcv:-1,vbase:null,loaded:false,rtTick:0,nextT:0,q:{aurora:[],max:[]},lastK:{aurora:0,max:0},vErr:''};
+ view:null,vpeer:null,vconn:null,lastData:0,lastAsk:0,lastAdv:0,vcv:-1,vbase:null,loaded:false,rtTick:0,nextT:0,q:{aurora:[],max:[]},lastK:{aurora:0,max:0},vErr:'',vsp:1};
 function nvGet(k){try{return JSON.parse(store&&store.getItem(k)||'null')}catch(e){return null}}
 function nvSet(k,v){if(!store)return;try{v==null?store.removeItem(k):store.setItem(k,JSON.stringify(v))}catch(e){}}
 NV.cfg=nvGet(NKEY);if(!NV.cfg||!PID.test(NV.cfg.id||''))NV.cfg={id:'ilhas'+Array.from({length:16},()=>'abcdefghijklmnopqrstuvwxyz0123456789'[(Math.random()*36)|0]).join(''),on:false};
@@ -1157,17 +1164,17 @@ function nvSample(){for(const a of AGS){const id=a.id,L=NV.samp[id];
  const s={k:G.tick,x:a.x,y:a.y,d:a.dir,p:a.pose,v:Math.round(a.vida),c:Math.round(a.comida),a:Math.round(a.agua),r:Math.round(a.descanso),al:a.alive?1:0,b:a.born,g:a.br.gen,
   th:a.think||'',inv:a.inv.join(','),ve:a.veste||'',fe:a.feel||'',pl:a.plan?a.plan.kind:''};
  if(a.hurtT>(NV.hT[id]||0)){s.h=1;NV.hT[id]=a.hurtT}if(a.anim&&a.anim.t>(NV.aT[id]||0)){s.it=a.anim.it;NV.aT[id]=a.anim.t}
- L.push(s);if(L.length>8)L.shift()}}
+ L.push(s);while(L.length>12+spd()*5)L.shift()}}
 function nvSend(str){for(const c of NV.conns){try{if(c.open)c.send(str);else NV.conns.delete(c)}catch(e){NV.conns.delete(c)}}}
 function nvPush(t){NV.nextPush=t+2000;if(!NV.conns.size)return;
  const full=NV.needFull||!NV.base||NV.seed!==G.seed||t-NV.lastFull>120000||AGS.some(a=>(a.edN||0)<NV.sent[a.id][0]);
  try{if(full){NV.needFull=false;NV.pk=[-1,-1];NV.cv++;NV.base=W.obj.map(o=>JSON.stringify(o===undefined?null:o));NV.sent={};for(const a of AGS)NV.sent[a.id]=[a.edN||0,a.edN||0];
-   NV.seed=G.seed;NV.lastFull=t;nvSend('F'+JSON.stringify({v:1,cv:NV.cv,seed:G.seed,tick:G.tick,brain:SET.brain,BR,ag:AGS.map(nvAgFull),obj:W.obj,resp:W.resp}))}
+   NV.seed=G.seed;NV.lastFull=t;nvSend('F'+JSON.stringify({v:1,cv:NV.cv,seed:G.seed,tick:G.tick,sp:spd(),brain:SET.brain,BR,ag:AGS.map(nvAgFull),obj:W.obj,resp:W.resp}))}
   const od={};for(let i=0;i<N;i++){const o=W.obj[i]===undefined?null:W.obj[i];if(JSON.stringify(o)!==NV.base[i])od[i]=o}
   const ed={};for(const a of AGS){const n=a.edN||0,S=NV.sent[a.id],from=Math.min(S[1],n),L=a.edLines||[];const k=Math.min(L.length,40,Math.max(0,n-from));ed[a.id]={n,L:k?L.slice(-k):[]};S[1]=S[0];S[0]=n}
   const SS={},FL=['d','p','v','c','a','r','al','b','g','th','inv','ve','fe','pl'];
   for(const a of AGS){const L=NV.samp[a.id].filter(x=>x.k>NV.pk[1]);SS[a.id]=L.map((x,i)=>{if(!i)return x;const o={},pv=L[i-1];for(const k in x)if(!FL.includes(k)||x[k]!==pv[k])o[k]=x[k];return o})}
-  nvSend('V'+JSON.stringify({cv:NV.cv,tick:G.tick,brain:SET.brain,s:SS,ed,od}));NV.pk=[G.tick,NV.pk[0]];NV.okAt=Date.now()}catch(e){}}
+  nvSend('V'+JSON.stringify({cv:NV.cv,tick:G.tick,sp:spd(),brain:SET.brain,s:SS,ed,od}));NV.pk=[G.tick,NV.pk[0]];NV.okAt=Date.now()}catch(e){}}
 function nvStatus(){const el=$('nvS');if(!el)return;$('nvL').value=NV.dono?nvLink():'';
  if(!NV.dono){el.className='hint';el.textContent='Desligado. Cada aparelho mostra o seu próprio mundo.';return}
  if(NV.err){el.className='hint nvbad';el.textContent='✗ '+NV.err;return}
@@ -1210,7 +1217,7 @@ function nvSetAg(a,s,now){const has=k=>s[k]!==undefined;
 function edAppend(a,lines){a.edLines=a.edLines||[];a.edLines.push(...lines);trimEd(a);if(a===FOC)edQueue.push(...lines);a.miniDirty=true;dirty.cards=true}
 function applyFull(d){if(!d||d.v!==1||!Array.isArray(d.ag)||!Array.isArray(d.obj)||d.obj.length!==N)return false;
  const sd=num(d.seed,0)|0;if(sd!==G.seed||!NV.loaded){G.seed=sd;SEAS.length=0;nearSeaTiles.c=null;genWorld(G.seed);bakeBG()}
- G.tick=Math.max(0,num(d.tick,0)|0);lastDay=dayN();
+ vSp(d.sp);G.tick=Math.max(0,num(d.tick,0)|0);lastDay=dayN();
  NV.vbase=d.obj.map(o=>o&&typeof o==='object'&&typeof o.t==='string'?o:null);W.obj=NV.vbase.slice();W.resp=[];
  if(d.brain)for(const id of['aurora','max'])if(['proprio','gemini','groq'].includes(d.brain[id]))SET.brain[id]=d.brain[id];
  for(const id of['aurora','max']){const b=freshBrain(id),src=d.BR&&d.BR[id];if(src&&typeof src==='object')for(const k of Object.keys(b))if(src[k]!==undefined&&typeof src[k]===typeof b[k]&&Array.isArray(src[k])===Array.isArray(b[k]))b[k]=src[k];
@@ -1223,10 +1230,11 @@ function applyFull(d){if(!d||d.v!==1||!Array.isArray(d.ag)||!Array.isArray(d.obj
  if(FOC){focus(AGS.find(a=>a.id===FOC.id))}dirty.mem=dirty.dia=dirty.cards=true;updCards();return true}
 function applyVivo(v){
  const od=v.od&&typeof v.od==='object'?v.od:{};const nb=NV.vbase.slice();for(const k of Object.keys(od)){const i=+k;if(i>=0&&i<N&&(i|0)===i){const o=od[k];nb[i]=o&&typeof o==='object'&&typeof o.t==='string'?o:null}}W.obj=nb;
- const T=num(v.tick,0)|0;if(T>NV.rtTick){NV.rtTick=T;NV.lastAdv=Date.now()}
+ vSp(v.sp);const T=num(v.tick,0)|0;if(T>NV.rtTick){NV.rtTick=T;NV.lastAdv=Date.now()}
  for(const a of AGS){const id=a.id,S=v.s&&Array.isArray(v.s[id])?v.s[id]:[];for(const s of S){if(s&&typeof s.k==='number'&&s.k>NV.lastK[id]){NV.q[id].push(s);NV.lastK[id]=s.k}}
   const e=v.ed&&v.ed[id];if(e&&typeof e.n==='number'){const loc=a.edN||0;if(e.n<loc){vAskFull()}else if(e.n>loc){const L=cleanLines(e.L);edAppend(a,L.slice(-Math.min(e.n-loc,L.length)));a.edN=e.n}}}
- if(NV.rtTick-G.tick>15){G.tick=NV.rtTick-3;for(const a of AGS){const q=NV.q[a.id];while(q.length>1&&q[1].k<=G.tick)q.shift()}}}
+ if(NV.rtTick-G.tick>15*NV.vsp){G.tick=NV.rtTick-3*NV.vsp;for(const a of AGS){const q=NV.q[a.id];while(q.length>1&&q[1].k<=G.tick)q.shift()}}}
+function vSp(x){const v=SPEEDS.includes(x)?x:1;if(v!==NV.vsp){NV.vsp=v;velUI()}}
 function vAskFull(){const c=NV.vconn;if(c&&c.open&&Date.now()-NV.lastAsk>8000){NV.lastAsk=Date.now();try{c.send('full')}catch(e){}}}
 function vMsg(d){if(typeof d!=='string'||d.length<2||d.length>4e6)return;NV.lastData=Date.now();let o;try{o=nvParse(d.slice(1))}catch(e){return}if(!o||typeof o!=='object')return;
  if(d[0]==='F'){if(applyFull(o))NV.vErr=''}else if(d[0]==='V'){if(!NV.loaded||o.cv!==NV.vcv){vAskFull();return}applyVivo(o);NV.vErr=''}}
@@ -1242,8 +1250,17 @@ function viewStart(){loadPeer().then(()=>{let p;try{p=new Peer({debug:0})}catch(
  .catch(()=>{NV.vErr='não consegui baixar a parte do ao vivo (sem internet?), tentando de novo';setTimeout(viewStart,15000)})}
 function viewStep(t){
  if(NV.vconn&&NV.vconn.open&&NV.lastData&&Date.now()-NV.lastData>20000){NV.lastData=0;try{NV.vconn.close()}catch(e){}NV.vconn=null;setTimeout(vConnect,1000)}
- if(NV.loaded&&t>=NV.nextT){NV.nextT=t+TICK;if(G.tick<NV.rtTick){G.tick++;const now=performance.now();for(const a of AGS){const q=NV.q[a.id];while(q.length&&q[0].k<=G.tick)nvSetAg(a,q.shift(),now)}}}}
+ if(NV.loaded&&t>=NV.nextT){NV.nextT=t+TICK/NV.vsp;const k=NV.rtTick-G.tick>6*NV.vsp?2:1;for(let j=0;j<k&&G.tick<NV.rtTick;j++){G.tick++;const now=performance.now();for(const a of AGS){const q=NV.q[a.id];while(q.length&&q[0].k<=G.tick)nvSetAg(a,q.shift(),now)}}}}
 
+
+/* ============ VELOCIDADE ============ */
+const velTxt=v=>v===1?'1 dia lá dentro dura 12 minutos.':`1 dia lá dentro dura ${{2:'6 minutos',5:'2 minutos e meio',10:'1 minuto e 12 segundos'}[v]}.`;
+function velUI(){const v=spd(),b=$('vel');b.textContent=(v===1?'▶ ':'⏩ ')+v+'x';b.classList.toggle('fast',v>1);
+ const r=$('velR');if(r&&!r.childNodes.length)SPEEDS.forEach(k=>{const e=document.createElement('button');e.className='btn';e.style.flex='1';e.textContent=k===1?'NORMAL':k+'x';e.dataset.v=k;e.onclick=()=>setVel(k);r.appendChild(e)});
+ if(r)r.childNodes.forEach(e=>e.classList&&e.classList.toggle('on',+e.dataset.v===v));
+ const h=$('velH');if(h)h.textContent=VIEW?`Quem escolhe é o tablet. Agora: ${v===1?'normal':v+'x'}. ${velTxt(v)}`:`${velTxt(v)} Mais rápido não muda o que eles aprendem, só o tempo que você espera.${(SET.brain.aurora!=='proprio'||SET.brain.max!=='proprio')?' Com Gemini ou Groq a IA de fora continua no mesmo ritmo pra não estourar o limite grátis; enquanto ela pensa, o cérebro próprio vai fazendo.':''}`}
+function setVel(v){if(VIEW){toast('quem escolhe a velocidade é o tablet');return}if(!SPEEDS.includes(v))return;SET.speed=v;nextTick=performance.now()+TICK/v;velUI();save();toast(v===1?'▶ velocidade normal':`⏩ ${v}x mais rápido`)}
+$('vel').onclick=()=>{if(VIEW){toast('quem escolhe a velocidade é o tablet');return}const i=SPEEDS.indexOf(spd());setVel(SPEEDS[(i+1)%SPEEDS.length])};
 /* ============ COMEÇO ============ */
 const D0=load();
 if(D0){G.seed=D0.seed;G.tick=D0.tick;Object.assign(SET,D0.SET);SET.brain=Object.assign({aurora:'proprio',max:'proprio'},D0.SET&&D0.SET.brain)}
@@ -1257,13 +1274,13 @@ buildSprites();bakeBG();resize();
 for(const a of AGS){a.pendOut=[];see(a);a.miniDirty=true;
  logLines(a,[{c:'o-sys',t:D0?`⚡ voltei. Vida ${a.br.gen}, lembro de ${facts(a.br)} coisas.`:`⚡ ${a.p.name} acordou sozinh${a.p.fem?'a':'o'} numa ilha. Não sabe nada do mundo.`}])}
 ['cA','cB'].forEach((id,k)=>$(id).innerHTML=cardHTML(AGS[k]));
-syncCfg();updCards();nvStart();
+syncCfg();updCards();nvStart();velUI();
 if(!store)toast('⚠ este lugar não deixa salvar: a memória some ao fechar');
 window.__ilhas={NV,nvParse,nvSetAg,G,W,AGS,BR,worldTick,agentTick,decide,runCode,season,weather,temp};
 let nextTick=performance.now()+400,lastF=0,lastUI=0,lastSave=0,lastMem=0;
 function frame(t){requestAnimationFrame(frame);
- // o tempo do mundo é fixo: 1 passo por segundo, sem acelerar
- let n=0;if(VIEW)viewStep(t);else{while(t>=nextTick&&n<3){worldTick();for(const a of AGS)agentTick(a);if(NV.dono)nvSample();nextTick+=TICK;n++}if(t-nextTick>5000)nextTick=t+TICK}
+ // o tempo do mundo anda na velocidade escolhida (1x = 1 passo por segundo)
+ let n=0;if(VIEW)viewStep(t);else{const sp=spd(),stp=TICK/sp,cap=Math.max(3,sp*2);while(t>=nextTick&&n<cap){worldTick();for(const a of AGS)agentTick(a);if(NV.dono)nvSample();nextTick+=stp;n++}if(t-nextTick>5000)nextTick=t+stp}
  if(NV.dono&&t>=NV.nextPush)nvPush(t);if(t-NV.lastBadge>1000){NV.lastBadge=t;nvBadge()}
  const minDt=SET.eco?66:33;if(t-lastF<minDt)return;const dt=t-lastF;lastF=t;
  render(t);edStep(Math.min(dt,200));
