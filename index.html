@@ -102,6 +102,19 @@ body.fo #zb{opacity:0;pointer-events:none}
 label{display:block;font-size:10px;color:var(--dm);margin:9px 0 4px;font-weight:800;letter-spacing:.08em}
 input{width:100%;background:#0a1424;border:1px solid #23354f;color:var(--tx);border-radius:9px;padding:8px;font-size:13px;-webkit-user-select:text;user-select:text}
 input[type=range]{padding:0}
+textarea{width:100%;background:#0a1424;border:1px solid #23354f;color:var(--tx);border-radius:9px;padding:8px;font-size:12px;font-family:monospace;resize:vertical;-webkit-user-select:text;user-select:text}
+body.vw .noview{display:none}body:not(.vw) .onlyview{display:none}
+#nvB{display:none;font-size:10.5px;font-weight:900;letter-spacing:.06em;padding:3px 8px;border-radius:999px;background:rgba(40,190,120,.16);color:#7ff0b4;border:1px solid rgba(110,240,170,.35)}
+#nvB.on{display:inline-block}#nvB.off{background:rgba(240,170,60,.14);color:#ffcf7a;border-color:rgba(255,200,110,.35)}
+#nvB i{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:1px;animation:nvp 1.4s infinite}
+@keyframes nvp{50%{opacity:.25}}
+#nvW{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:radial-gradient(circle at 50% 40%,#0f2238,#050a12 70%);text-align:center;padding:20px}
+body.vw:not(.vok) #nvW{display:flex}
+#nvW b{font-size:13px;letter-spacing:.2em;background:linear-gradient(90deg,var(--au),#fff,var(--mx));-webkit-background-clip:text;background-clip:text;color:transparent}
+#nvW span{font-size:12px;color:var(--dm);max-width:340px;line-height:1.5}
+#nvW .dot{width:46px;height:46px;border-radius:50%;border:3px solid rgba(130,180,240,.18);border-top-color:#7fd0ff;animation:nvs 1s linear infinite}
+@keyframes nvs{to{transform:rotate(360deg)}}
+.nvok{color:#7ff0b4}.nvbad{color:#ff9aac}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (orientation:portrait){
  .card{width:calc(50vw - 14px)}.mini{display:none}
@@ -118,6 +131,7 @@ input[type=range]{padding:0}
 <div id="top" class="gl">
   <div id="logo">DUAS ILHAS</div>
   <div id="clk"></div>
+  <span id="nvB"></span>
   <button class="btn" id="gear" title="cérebros">⚙</button>
 </div>
 <div class="card gl" id="cA"></div>
@@ -141,7 +155,22 @@ input[type=range]{padding:0}
 <div id="cfgW"><div id="cfg" class="gl">
   <div id="cfgH">CÉREBROS<span class="sp"></span><button class="btn" id="cfgX">✕</button></div>
   <div id="cfgB">
-    <h4>QUEM PENSA POR CADA UM</h4>
+    <h4>☁ O MESMO MUNDO NO TABLET E NO CELULAR</h4>
+    <div class="noview">
+      <div class="hint">No <b>tablet</b>: cola aqui a configuração do Firebase e liga. O tablet vira o dono do mundo e manda tudo ao vivo. No celular é só abrir o link de assistir.</div>
+      <label>CONFIGURAÇÃO DO FIREBASE</label><textarea id="nvT" rows="3" placeholder="cola aqui o bloco firebaseConfig inteiro" autocomplete="off" spellcheck="false"></textarea>
+      <div class="row"><button class="btn" style="flex:1" id="nvOn">LIGAR: ESTE É O DONO</button><button class="btn" id="nvOff">DESLIGAR</button></div>
+      <div class="row"><button class="btn" style="flex:1" id="nvCp">COPIAR LINK PRA ASSISTIR</button><button class="btn" id="nvRg">COPIAR REGRAS</button></div>
+      <input id="nvL" readonly placeholder="o link aparece aqui depois de ligar">
+      <div class="hint" id="nvS">Desligado. Cada aparelho tem o seu mundo.</div>
+    </div>
+    <div class="onlyview">
+      <div class="hint">Você tá <b>assistindo o mundo do tablet</b> ao vivo. Daqui não dá pra mexer em nada, e o mundo deste aparelho fica guardado do jeito que tava.</div>
+      <div class="hint" id="nvS2"></div>
+      <div class="row"><button class="btn" style="flex:1" id="nvSair">VOLTAR PRO MUNDO DESTE APARELHO</button></div>
+    </div>
+    <div class="noview">
+    <h4 style="margin-top:14px">QUEM PENSA POR CADA UM</h4>
     <div class="row"><span class="who" style="color:var(--au)">Aurora</span><div class="seg" id="brA"></div></div>
     <div class="row"><span class="who" style="color:var(--mx)">Maximilian</span><div class="seg" id="brB"></div></div>
     <div class="hint"><b>Próprio</b>: o cérebro deles mesmo, funciona sem internet. Com <b>Gemini</b> ou <b>Groq</b>, a IA de fora escreve o código de cada jogada, mas o que eles aprendem continua vindo só do que acontece no mundo. Uma chave serve pros dois, cada um com a sua memória.</div>
@@ -168,9 +197,11 @@ input[type=range]{padding:0}
     <h4 style="margin-top:14px">RECOMEÇAR</h4>
     <div class="row"><button class="btn" style="flex:1" id="rA">APAGAR MEMÓRIA DA AURORA</button><button class="btn" style="flex:1" id="rB">APAGAR MEMÓRIA DO MAX</button></div>
     <div class="row"><button class="btn" style="flex:1;color:#ff9aac;border-color:#5b2a38" id="rW">MUNDO NOVO E TUDO DO ZERO</button></div>
+    </div>
   </div>
 </div></div>
 <div id="toast" class="gl"></div>
+<div id="nvW"><div class="dot"></div><b>ASSISTINDO O TABLET</b><span id="nvWt">conectando no mundo do tablet…</span><button class="btn" id="nvW2">VOLTAR PRO MUNDO DESTE APARELHO</button></div>
 <script>
 (()=>{
 "use strict";
@@ -651,7 +682,7 @@ function die(ag){const br=ag.br;ag.alive=false;ag.deadAt=performance.now();ag.po
  else if(c==='frio'){diary(ag,'O frio me venceu. Preciso de um jeito de me esquentar.','lição')}
  else{br.risk=Math.min(3.2,br.risk+.15);diary(ag,`Morri por causa de ${c}. Vou tomar mais cuidado.`,'lição')}
  br.cur=Math.max(.35,br.cur*.95);ag.respawnAt=G.tick+10;save();toast(`💀 ${ag.p.short} morreu (${c})`,ag.p.col)}
-function respawn(ag){const br=ag.br;br.gen++;const a=newAgent(ag.id);AGS[AGS.indexOf(ag)]=a;a.edLines=ag.edLines;a.pendOut=[];if(FOC===ag)FOC=a;
+function respawn(ag){const br=ag.br;br.gen++;const a=newAgent(ag.id);AGS[AGS.indexOf(ag)]=a;a.edLines=ag.edLines;a.edN=ag.edN;a.pendOut=[];if(FOC===ag)FOC=a;
  logLines(a,[{c:'o-sys',t:`⚡ vida ${br.gen}: acordei de novo no abrigo. Lembro de ${facts(br)} coisas.`}]);burst(a.x*TS+8,a.y*TS+8,'#6ff0ff',20);see(a);save()}
 const fmtAge=t=>{const d=Math.floor(t/DAY),h=Math.floor(t%DAY/DAY*24);return d?`${d} dia${d>1?'s':''} e ${h}h`:`${h}h`};
 
@@ -985,10 +1016,10 @@ function hl(line){if(/^\s*\/\//.test(line))return`<span class="m">${esc(line)}</
   if((m=rest.match(/^[A-Za-z_À-ÿ]+/))){o+=esc(m[0]);i+=m[0].length;continue}
   o+=`<span class="p">${esc(rest[0])}</span>`;i++}return o}
 // cada agente guarda as linhas que digitou (código + saídas)
-function edPush(ag,src,prov){ag.edLines=ag.edLines||[];ag.lnNo=ag.lnNo||1;const hr=Math.floor(tod()*24);
+function edPush(ag,src,prov){ag.edLines=ag.edLines||[];const L0=ag.edLines.length;ag.lnNo=ag.lnNo||1;const hr=Math.floor(tod()*24);
  if(hr!==ag.lastHour){ag.lastHour=hr;ag.edLines.push({sep:true,t:`── dia ${dayN()} · ${hhmm()} · ${EST[season(dayN()).s]} · ${CLN[weather(ag.p.isl)]}${prov?' · '+prov:''} ──`})}
- for(const l of src.split('\n'))ag.edLines.push({code:true,t:l,n:ag.lnNo++});trimEd(ag);if(ag===FOC)edQueue.push(...ag.edLines.slice(-src.split('\n').length-((hr!==ag.lastHour)?1:0)));ag.miniDirty=true}
-function logLines(ag,lines){ag.edLines=ag.edLines||[];for(const l of lines)ag.edLines.push({out:true,c:l.c,t:l.t});trimEd(ag);if(ag===FOC)edQueue.push(...lines.map(l=>({out:true,c:l.c,t:l.t})));ag.miniDirty=true}
+ for(const l of src.split('\n'))ag.edLines.push({code:true,t:l,n:ag.lnNo++});ag.edN=(ag.edN||0)+ag.edLines.length-L0;trimEd(ag);if(ag===FOC)edQueue.push(...ag.edLines.slice(-src.split('\n').length-((hr!==ag.lastHour)?1:0)));ag.miniDirty=true}
+function logLines(ag,lines){ag.edLines=ag.edLines||[];ag.edN=(ag.edN||0)+lines.length;for(const l of lines)ag.edLines.push({out:true,c:l.c,t:l.t});trimEd(ag);if(ag===FOC)edQueue.push(...lines.map(l=>({out:true,c:l.c,t:l.t})));ag.miniDirty=true}
 function trimEd(ag){if(ag.edLines.length>260)ag.edLines.splice(0,ag.edLines.length-260)}
 let edQueue=[],typing=null;
 function edRow(l){const d=document.createElement('div');if(l.sep){d.className='sep';d.textContent=l.t;return d}d.className='L';d.innerHTML=`<span class="n">${l.code?l.n:''}</span><span class="c ${l.out?l.c:''}"></span>`;if(l.out)d.lastChild.textContent='  '+l.t;else d.lastChild.innerHTML=hl(l.t);return d}
@@ -1080,11 +1111,154 @@ armed('rW','MUNDO NOVO E TUDO DO ZERO',()=>{G.seed=(Math.random()*1e9)|0;G.tick=
 function resetBrain(id){BR[id]=freshBrain(id);const k=AGS.findIndex(a=>a.id===id);AGS[k]=newAgent(id);AGS[k].pendOut=[];see(AGS[k]);logLines(AGS[k],[{c:'o-sys',t:'⚡ memória apagada. Acordei sem saber nada.'}]);if(FOC&&FOC.id===id)focus(AGS[k]);save()}
 
 /* ============ SALVAR ============ */
-function save(){if(!store)return;try{const ag=AGS.map(a=>({id:a.id,x:a.x,y:a.y,vida:a.vida,comida:a.comida,agua:a.agua,descanso:a.descanso,inv:a.inv,alive:a.alive,born:a.born,think:a.think,dir:a.dir,veste:a.veste||null,vesteDur:a.vesteDur||0,lnNo:a.lnNo,edLines:(a.edLines||[]).slice(-60)}));
+function save(){if(!store||VIEW)return;try{const ag=AGS.map(a=>({id:a.id,x:a.x,y:a.y,vida:a.vida,comida:a.comida,agua:a.agua,descanso:a.descanso,inv:a.inv,alive:a.alive,born:a.born,think:a.think,dir:a.dir,veste:a.veste||null,vesteDur:a.vesteDur||0,lnNo:a.lnNo,edN:a.edN||0,edLines:(a.edLines||[]).slice(-60)}));
  store.setItem(KEY,JSON.stringify({v:1,seed:G.seed,tick:G.tick,BR,SET,ag,obj:W.obj,resp:W.resp}))}catch(e){}}
 function load(){if(!store)return null;try{const d=JSON.parse(store.getItem(KEY)||'null');if(!d||d.v!==1)return null;return d}catch(e){return null}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 addEventListener('pagehide',save);
+
+/* ============ NUVEM: O MESMO MUNDO EM DOIS APARELHOS ============
+   O tablet é o dono: roda o mundo e manda pro Firebase.
+   O celular só assiste: não simula nada, só desenha o que chega.
+   Nenhuma chave fica no código: a configuração é colada no jogo e fica só no aparelho. */
+const NKEY='duasIlhas.nuvem',VKEY='duasIlhas.assistir';
+const FBHOST=/^[a-z0-9-]+(\.[a-z0-9-]+)*\.(firebaseio\.com|firebasedatabase\.app)$/;
+const NV={cfg:null,tok:null,exp:0,dono:false,busy:false,nextPush:0,lastFull:-1e9,lastBadge:0,base:null,cv:0,err:'',okAt:0,
+ samp:{aurora:[],max:[]},pk:[-1,-1],sent:{aurora:[0,0],max:[0,0]},hT:{},aT:{},
+ view:null,lastAdv:0,vcv:-1,vbase:null,lastGet:-1e9,fetching:false,loaded:false,rtTick:0,remAt:0,gotAt:0,nextT:0,q:{aurora:[],max:[]},lastK:{aurora:0,max:0},vErr:''};
+function nvGet(k){try{return JSON.parse(store&&store.getItem(k)||'null')}catch(e){return null}}
+function nvSet(k,v){if(!store)return;try{v==null?store.removeItem(k):store.setItem(k,JSON.stringify(v))}catch(e){}}
+NV.cfg=nvGet(NKEY);
+(function(){const m=String(typeof location!=='undefined'&&location.hash||'').match(/[#&]ver=([a-z0-9.\-]+)~([A-Za-z0-9]{10,64})/i);
+ if(m&&FBHOST.test(m[1].toLowerCase())){NV.view={db:'https://'+m[1].toLowerCase(),uid:m[2]};nvSet(VKEY,NV.view)}
+ else{const v=nvGet(VKEY);if(v&&typeof v.db==='string'&&FBHOST.test(v.db.replace(/^https:\/\//,''))&&/^[A-Za-z0-9]{10,64}$/.test(v.uid))NV.view={db:v.db,uid:v.uid}}})();
+const VIEW=!!NV.view;
+const NV_RULES=`{
+  "rules": {
+    "mundos": {
+      "$uid": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === $uid",
+        "vivo": { ".validate": "newData.isString() && newData.val().length < 300000" },
+        "completo": { ".validate": "newData.isString() && newData.val().length < 3000000" },
+        "$outro": { ".validate": false }
+      }
+    }
+  }
+}`;
+function parseFb(txt){txt=String(txt||'');const k=(txt.match(/AIza[0-9A-Za-z_\-]{20,}/)||[''])[0];
+ const u=(txt.match(/https:\/\/[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.(?:firebaseio\.com|firebasedatabase\.app)/i)||[''])[0].toLowerCase();return{apiKey:k,db:u}}
+function fbMsg(st,j){const m=String(j&&j.error&&(j.error.message||j.error)||'');
+ if(/ADMIN_ONLY|OPERATION_NOT_ALLOWED|CONFIGURATION_NOT_FOUND/.test(m))return'o login Anônimo não tá ativado no Firebase (Authentication → Anônimo)';
+ if(/API_KEY|API key/i.test(m))return'a apiKey tá errada: cola o bloco firebaseConfig de novo';
+ if(/TOKEN_EXPIRED|INVALID_REFRESH|USER_NOT_FOUND|USER_DISABLED/.test(m))return'o acesso venceu: toca em LIGAR de novo';
+ return'o Firebase deu erro '+st}
+async function nvToken(){const c=NV.cfg;if(NV.tok&&Date.now()<NV.exp-120000)return NV.tok;
+ if(c.rt){const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(c.apiKey),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(c.rt)});
+  const j=await r.json().catch(()=>({}));
+  if(r.ok&&j.id_token){NV.tok=j.id_token;NV.exp=Date.now()+(+j.expires_in||3600)*1000;if(j.refresh_token)c.rt=j.refresh_token;nvSet(NKEY,c);return NV.tok}
+  if(r.status>=500||r.status===429){const e=new Error();e.msg='o Firebase não respondeu, tentando de novo';throw e}
+  c.rt='';c.uid='';nvSet(NKEY,c)}
+ const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+encodeURIComponent(c.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:'{"returnSecureToken":true}'});
+ const j=await r.json().catch(()=>({}));if(!r.ok||!j.idToken){const e=new Error();e.msg=fbMsg(r.status,j);e.fatal=true;throw e}
+ const novo=!!(c.uidOld&&c.uidOld!==j.localId);NV.tok=j.idToken;NV.exp=Date.now()+(+j.expiresIn||3600)*1000;c.rt=j.refreshToken;c.uid=j.localId;c.uidOld=j.localId;nvSet(NKEY,c);
+ if(novo)toast('☁ o link de assistir mudou: copia de novo pro celular');nvLink();return NV.tok}
+async function nvPut(path,str){const tk=await nvToken();
+ const r=await fetch(`${NV.cfg.db}/mundos/${NV.cfg.uid}/${path}.json?auth=${encodeURIComponent(tk)}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(str)});
+ if(!r.ok){const e=new Error();e.msg=r.status===401||r.status===403?'o banco recusou: confere se colou as REGRAS e publicou':r.status===404?'não achei o banco: confere se criou o Realtime Database':'o banco deu erro '+r.status;e.fatal=r.status===401||r.status===403||r.status===404;throw e}}
+function nvAgFull(a){return{id:a.id,x:a.x,y:a.y,dir:a.dir,pose:a.pose,vida:a.vida,comida:a.comida,agua:a.agua,descanso:a.descanso,inv:a.inv,alive:a.alive,born:a.born,think:a.think,feel:a.feel||null,
+ veste:a.veste||null,vesteDur:a.vesteDur||0,vpl:a.plan?a.plan.kind:'',lnNo:a.lnNo,edN:a.edN||0,edLines:(a.edLines||[]).slice(-90)}}
+function nvSample(){for(const a of AGS){const id=a.id,L=NV.samp[id];
+ const s={k:G.tick,x:a.x,y:a.y,d:a.dir,p:a.pose,v:Math.round(a.vida),c:Math.round(a.comida),a:Math.round(a.agua),r:Math.round(a.descanso),al:a.alive?1:0,b:a.born,g:a.br.gen,
+  th:a.think||'',inv:a.inv.join(','),ve:a.veste||'',fe:a.feel||'',pl:a.plan?a.plan.kind:''};
+ if(a.hurtT>(NV.hT[id]||0)){s.h=1;NV.hT[id]=a.hurtT}if(a.anim&&a.anim.t>(NV.aT[id]||0)){s.it=a.anim.it;NV.aT[id]=a.anim.t}
+ L.push(s);if(L.length>8)L.shift()}}
+async function nvPush(full){if(!NV.cfg||!NV.dono)return;NV.busy=true;const t0=performance.now();
+ if(!full&&(NV.seed!==G.seed||AGS.some(a=>(a.edN||0)<NV.sent[a.id][0])))full=true;
+ try{if(full){NV.pk=[-1,-1];const cv=NV.cv+1,base=W.obj.map(o=>JSON.stringify(o===undefined?null:o)),sn={};for(const a of AGS)sn[a.id]=[a.edN||0,a.edN||0];
+   const f={v:1,cv,seed:G.seed,tick:G.tick,brain:SET.brain,BR,ag:AGS.map(nvAgFull),obj:W.obj,resp:W.resp};
+   await nvPut('completo',JSON.stringify(f));NV.cv=cv;NV.base=base;NV.lastFull=t0;NV.sent=sn;NV.seed=f.seed}
+  const od={};for(let i=0;i<N;i++){const o=W.obj[i]===undefined?null:W.obj[i];if(JSON.stringify(o)!==NV.base[i])od[i]=o}
+  const ed={};for(const a of AGS){const n=a.edN||0,S=NV.sent[a.id],from=Math.min(S[1],n),L=a.edLines||[];const k=Math.min(L.length,40,Math.max(0,n-from));ed[a.id]={n,L:k?L.slice(-k):[]};S[1]=S[0];S[0]=n}
+  const SS={},FL=['d','p','v','c','a','r','al','b','g','th','inv','ve','fe','pl'];
+  for(const a of AGS){const L=NV.samp[a.id].filter(x=>x.k>NV.pk[1]);SS[a.id]=L.map((x,i)=>{if(!i)return x;const o={},pv=L[i-1];for(const k in x)if(!FL.includes(k)||x[k]!==pv[k])o[k]=x[k];return o})}
+  const v={cv:NV.cv,tick:G.tick,at:Date.now(),brain:SET.brain,s:SS,ed,od};
+  await nvPut('vivo',JSON.stringify(v));NV.pk=[G.tick,NV.pk[0]];NV.err='';NV.okAt=Date.now();NV.nextPush=performance.now()+3000}
+ catch(e){NV.err=e.msg||'sem internet agora, tentando de novo';NV.nextPush=performance.now()+(e.fatal?30000:12000);if(e.fatal&&/Anônimo|apiKey|REGRAS|Realtime/.test(NV.err))NV.base=null}
+ finally{NV.busy=false;nvStatus()}}
+function nvLink(){const c=NV.cfg;const L=c&&c.uid&&c.db?location.origin+location.pathname+'#ver='+c.db.replace(/^https:\/\//,'')+'~'+c.uid:'';$('nvL').value=L;return L}
+function nvStatus(){const el=$('nvS');if(!el)return;
+ if(!NV.cfg||!NV.cfg.on){el.className='hint';el.textContent=NV.cfg&&NV.cfg.apiKey?'Desligado. A configuração tá guardada, é só tocar em LIGAR.':'Desligado. Cada aparelho tem o seu mundo.';return}
+ if(NV.err){el.className='hint nvbad';el.textContent='✗ '+NV.err;return}
+ el.className='hint nvok';el.textContent=NV.okAt?`● ao vivo: último envio há ${Math.max(0,Math.round((Date.now()-NV.okAt)/1000))}s. Deixa este aparelho com a tela ligada e o jogo aberto.`:'ligando…'}
+function nvBadge(){const b=$('nvB');
+ if(VIEW){const ago=NV.lastAdv?(Date.now()-NV.lastAdv)/1000:1e9;const live=NV.loaded&&ago<25;b.className='on'+(live?'':' off');
+  b.innerHTML=live?'<i></i>AO VIVO DO TABLET':'⏸ TABLET PARADO';
+  const s2=$('nvS2');if(s2)s2.textContent=NV.vErr?'✗ '+NV.vErr:!NV.loaded?'conectando…':live?'● chegando ao vivo.':`O tablet não manda nada há ${fmtAgo(ago)}. Ele precisa ficar com a tela ligada e o jogo aberto.`;
+  if(!NV.loaded)$('nvWt').textContent=NV.vErr||'conectando no mundo do tablet…';return}
+ if(NV.dono){const ok=!NV.err&&NV.okAt&&Date.now()-NV.okAt<20000;b.className='on'+(ok?'':' off');b.innerHTML=ok?'<i></i>NA NUVEM':'☁ SEM ENVIAR'}else b.className='';
+ if($('cfgW').classList.contains('on'))nvStatus()}
+function fmtAgo(s){s=Math.round(s);return s<90?s+' segundos':s<5400?Math.round(s/60)+' minutos':Math.round(s/3600)+' horas'}
+function nvStart(){
+ if(VIEW){document.body.classList.add('vw');FOC=null;return}
+ if(NV.cfg&&NV.cfg.on&&NV.cfg.apiKey&&NV.cfg.db){NV.dono=true;NV.nextPush=performance.now()+1500;nvLink()}nvStatus()}
+$('nvOn').onclick=()=>{const raw=$('nvT').value;let c=NV.cfg||{};if(raw.trim()){const f=parseFb(raw);
+  if(!f.apiKey){$('nvS').className='hint nvbad';$('nvS').textContent='✗ não achei a apiKey aí. Cola o bloco firebaseConfig inteiro.';return}
+  if(!f.db){$('nvS').className='hint nvbad';$('nvS').textContent='✗ não achei o endereço do banco (databaseURL). Cria o Realtime Database e cola o firebaseConfig de novo, ou cola o link do banco junto.';return}
+  if(c.apiKey!==f.apiKey||c.db!==f.db){c={apiKey:f.apiKey,db:f.db,uidOld:c.uidOld||''}}}
+ if(!c.apiKey||!c.db){$('nvS').className='hint nvbad';$('nvS').textContent='✗ cola a configuração do Firebase primeiro.';return}
+ c.on=true;NV.cfg=c;nvSet(NKEY,c);$('nvT').value='';NV.tok=null;NV.base=null;NV.err='';NV.okAt=0;NV.dono=true;NV.nextPush=0;nvStatus();toast('☁ ligando a nuvem…')};
+$('nvOff').onclick=()=>{NV.dono=false;if(NV.cfg){NV.cfg.on=false;nvSet(NKEY,NV.cfg)}NV.err='';nvStatus();nvBadge();toast('☁ nuvem desligada. O mundo continua aqui.')};
+function nvCopy(txt,okMsg,inp){const done=()=>toast(okMsg,'#7ff0b4');
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,()=>{if(inp){inp.focus();inp.select()}toast('segura no texto e copia')});else{if(inp){inp.focus();inp.select()}toast('segura no texto e copia')}}
+$('nvCp').onclick=()=>{const L=nvLink();if(!L){toast('liga a nuvem primeiro');return}nvCopy(L,'✓ link copiado: manda pro celular e abre lá',$('nvL'))};
+$('nvRg').onclick=()=>nvCopy(NV_RULES,'✓ regras copiadas: cola em Realtime Database → Regras');
+function nvLeave(){nvSet(VKEY,null);location.replace(location.origin+location.pathname)}
+$('nvSair').onclick=nvLeave;$('nvW2').onclick=nvLeave;
+/* ---- lado de quem assiste ---- */
+const NOKEY=new Set(['__proto__','constructor','prototype']);
+function nvParse(str){return JSON.parse(String(str),(k,v)=>NOKEY.has(k)?undefined:typeof v==='string'?v.replace(/</g,'‹').replace(/>/g,'›'):v)}
+const okIt=x=>typeof x==='string'&&Object.prototype.hasOwnProperty.call(IT,x);
+const cleanLines=L=>(Array.isArray(L)?L:[]).filter(l=>l&&typeof l==='object').map(l=>({sep:!!l.sep,code:!!l.code,out:!!l.out,c:/^[a-z-]{1,12}$/.test(l.c)?l.c:'o-sys',n:+l.n|0,t:String(l.t==null?'':l.t)}));
+const num=(v,d)=>typeof v==='number'&&isFinite(v)?v:d;
+function nvSetAg(a,s,now){const has=k=>s[k]!==undefined;
+ if(has('x')&&has('y')&&(s.x!==a.x||s.y!==a.y)){const x=num(s.x,a.x)|0,y=num(s.y,a.y)|0;if(inb(x,y)){const far=Math.abs(x-a.x)+Math.abs(y-a.y)>1;a.px=far?x:a.x;a.py=far?y:a.y;a.x=x;a.y=y;a.mt=now}}
+ if(DIRS[s.d])a.dir=s.d;if(typeof s.p==='string'&&/^[a-z]{2,8}$/.test(s.p)){if((s.p==='use'||s.p==='eat')&&a.pose!==s.p)a.poseT=now;a.pose=s.p}
+ a.vida=num(s.v,a.vida);a.comida=num(s.c,a.comida);a.agua=num(s.a,a.agua);a.descanso=num(s.r,a.descanso);
+ if(has('al')){const al=!!s.al;if(a.alive&&!al)a.deadAt=now;a.alive=al}if(typeof s.b==='number')a.born=s.b;if(typeof s.g==='number')a.br.gen=s.g;
+ if(has('th'))a.think=typeof s.th==='string'?s.th.slice(0,200):'';if(has('inv'))a.inv=typeof s.inv==='string'&&s.inv?s.inv.split(',').filter(okIt).slice(0,4):[];
+ if(has('ve'))a.veste=okIt(s.ve)?s.ve:null;if(has('fe'))a.feel=s.fe==='frio'||s.fe==='calor'?s.fe:null;if(has('pl'))a.plan=s.pl?{kind:s.pl==='explore'?'explore':'go'}:null;
+ if(s.h)a.hurtT=now;if(okIt(s.it))a.anim={k:'item',it:s.it,t:now};a.miniDirty=true}
+function edAppend(a,lines){a.edLines=a.edLines||[];a.edLines.push(...lines);trimEd(a);if(a===FOC)edQueue.push(...lines);a.miniDirty=true;dirty.cards=true}
+function applyFull(d){if(!d||d.v!==1||!Array.isArray(d.ag)||!Array.isArray(d.obj)||d.obj.length!==N)return false;
+ const sd=num(d.seed,0)|0;if(sd!==G.seed||!NV.loaded){G.seed=sd;SEAS.length=0;nearSeaTiles.c=null;genWorld(G.seed);bakeBG()}
+ G.tick=Math.max(0,num(d.tick,0)|0);lastDay=dayN();
+ NV.vbase=d.obj.map(o=>o&&typeof o==='object'&&typeof o.t==='string'?o:null);W.obj=NV.vbase.slice();W.resp=[];
+ if(d.brain)for(const id of['aurora','max'])if(['proprio','gemini','groq'].includes(d.brain[id]))SET.brain[id]=d.brain[id];
+ for(const id of['aurora','max']){const b=freshBrain(id),src=d.BR&&d.BR[id];if(src&&typeof src==='object')for(const k of Object.keys(b))if(src[k]!==undefined&&typeof src[k]===typeof b[k]&&Array.isArray(src[k])===Array.isArray(b[k]))b[k]=src[k];
+  if(!Array.isArray(b.known)||b.known.length!==N)b.known=new Array(N).fill(-1);b.lives=(b.lives||[]).filter(l=>l&&typeof l==='object').map(l=>({...l,g:num(l.g,0),s:num(l.s,0),c:String(l.c||'').replace(/["'`]/g,'')}));BR[id]=b}
+ const now=performance.now();
+ for(const s of d.ag){if(!s||typeof s!=='object')continue;const a=AGS.find(x=>x.id===s.id);if(!a)continue;a.br=BR[a.id];
+  nvSetAg(a,{x:s.x,y:s.y,d:s.dir,p:s.pose,v:s.vida,c:s.comida,a:s.agua,r:s.descanso,al:s.alive?1:0,b:s.born,th:s.think,inv:(Array.isArray(s.inv)?s.inv:[]).join(','),ve:s.veste,fe:s.feel,pl:s.vpl},now);
+  a.px=a.x;a.py=a.y;a.mt=0;if(!a.alive)a.deadAt=now-3000;a.lnNo=num(s.lnNo,1);a.edN=num(s.edN,0);a.edLines=cleanLines(s.edLines);a.miniDirty=true;NV.q[a.id]=[];NV.lastK[a.id]=G.tick}
+ NV.rtTick=G.tick;NV.lastAdv=Date.now();NV.vcv=d.cv;NV.loaded=true;document.body.classList.add('vok');
+ if(FOC){focus(AGS.find(a=>a.id===FOC.id))}dirty.mem=dirty.dia=dirty.cards=true;updCards();return true}
+async function nvFetch(path){const r=await fetch(`${NV.view.db}/mundos/${NV.view.uid}/${path}.json`,{cache:'no-store'});
+ if(!r.ok){const e=new Error();e.msg=r.status===401||r.status===403?'esse mundo não deixa assistir (confere as regras no Firebase)':'o banco deu erro '+r.status;throw e}return r.json()}
+async function nvPull(){NV.fetching=true;try{const raw=await nvFetch('vivo');
+  if(typeof raw!=='string'){NV.vErr='o tablet ainda não mandou o mundo. Liga a nuvem lá no tablet.';return}
+  const v=nvParse(raw);if(!v||typeof v!=='object')return;
+  if(v.cv!==NV.vcv){const rf=await nvFetch('completo');if(typeof rf!=='string')return;if(!applyFull(nvParse(rf)))return;if(v.cv!==NV.vcv)return}
+  applyVivo(v);NV.vErr=''}
+ catch(e){NV.vErr=e.msg||'sem internet agora'}finally{NV.fetching=false;NV.lastGet=performance.now()}}
+function applyVivo(v){NV.remAt=num(v.at,0);NV.gotAt=Date.now();
+ const od=v.od&&typeof v.od==='object'?v.od:{};const nb=NV.vbase.slice();for(const k of Object.keys(od)){const i=+k;if(i>=0&&i<N&&(i|0)===i){const o=od[k];nb[i]=o&&typeof o==='object'&&typeof o.t==='string'?o:null}}W.obj=nb;
+ const T=num(v.tick,0)|0;if(T>NV.rtTick){NV.rtTick=T;NV.lastAdv=Date.now()}
+ for(const a of AGS){const id=a.id,S=v.s&&Array.isArray(v.s[id])?v.s[id]:[];for(const s of S){if(s&&typeof s.k==='number'&&s.k>NV.lastK[id]){NV.q[id].push(s);NV.lastK[id]=s.k}}
+  const e=v.ed&&v.ed[id];if(e&&typeof e.n==='number'){const loc=a.edN||0;if(e.n<loc){NV.vcv=-1}else if(e.n>loc){const L=cleanLines(e.L);edAppend(a,L.slice(-Math.min(e.n-loc,L.length)));a.edN=e.n}}}
+ if(NV.rtTick-G.tick>15){G.tick=NV.rtTick-3;for(const a of AGS){const q=NV.q[a.id];while(q.length>1&&q[1].k<=G.tick)q.shift()}}}
+function viewStep(t){if(!NV.fetching&&t-NV.lastGet>3000)nvPull();
+ if(NV.loaded&&t>=NV.nextT){NV.nextT=t+TICK;if(G.tick<NV.rtTick){G.tick++;const now=performance.now();for(const a of AGS){const q=NV.q[a.id];while(q.length&&q[0].k<=G.tick)nvSetAg(a,q.shift(),now)}}}}
 
 /* ============ COMEÇO ============ */
 const D0=load();
@@ -1099,13 +1273,14 @@ buildSprites();bakeBG();resize();
 for(const a of AGS){a.pendOut=[];see(a);a.miniDirty=true;
  logLines(a,[{c:'o-sys',t:D0?`⚡ voltei. Vida ${a.br.gen}, lembro de ${facts(a.br)} coisas.`:`⚡ ${a.p.name} acordou sozinh${a.p.fem?'a':'o'} numa ilha. Não sabe nada do mundo.`}])}
 ['cA','cB'].forEach((id,k)=>$(id).innerHTML=cardHTML(AGS[k]));
-syncCfg();updCards();
+syncCfg();updCards();nvStart();
 if(!store)toast('⚠ este lugar não deixa salvar: a memória some ao fechar');
-window.__ilhas={G,W,AGS,BR,worldTick,agentTick,decide,runCode,season,weather,temp};
+window.__ilhas={NV,nvParse,nvSetAg,G,W,AGS,BR,worldTick,agentTick,decide,runCode,season,weather,temp};
 let nextTick=performance.now()+400,lastF=0,lastUI=0,lastSave=0,lastMem=0;
 function frame(t){requestAnimationFrame(frame);
  // o tempo do mundo é fixo: 1 passo por segundo, sem acelerar
- let n=0;while(t>=nextTick&&n<3){worldTick();for(const a of AGS)agentTick(a);nextTick+=TICK;n++}if(t-nextTick>5000)nextTick=t+TICK;
+ let n=0;if(VIEW)viewStep(t);else{while(t>=nextTick&&n<3){worldTick();for(const a of AGS)agentTick(a);if(NV.dono)nvSample();nextTick+=TICK;n++}if(t-nextTick>5000)nextTick=t+TICK}
+ if(NV.dono&&!NV.busy&&t>=NV.nextPush)nvPush(!NV.base||t-NV.lastFull>120000);if(t-NV.lastBadge>1000){NV.lastBadge=t;nvBadge()}
  const minDt=SET.eco?66:33;if(t-lastF<minDt)return;const dt=t-lastF;lastF=t;
  render(t);edStep(Math.min(dt,200));
  if(t-lastUI>350){lastUI=t;updCards()}
