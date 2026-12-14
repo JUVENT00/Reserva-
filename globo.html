@@ -318,6 +318,7 @@ const PLANT=new Set(['coqueiro','coqueiro_coco','arvore','amora','amora_vazia','
 const verbsFor=T=>LIQ.has(T)?['beber','pescar','pegar']:PLANT.has(T)?['pegar','sacudir']:(T==='abrigo'||T==='cabana'||T==='casa'||T==='luz'||T==='ia')?[]:['pegar'];
 const EM={o:'no',a:'na',os:'nos',as:'nas'},DE={o:'do',a:'da',os:'dos',as:'das'};
 const L=T=>TI[T]?TI[T].l:T,A=T=>TI[T]?TI[T].a+' '+TI[T].l:T,IA=k=>IT[k]?IT[k].a+' '+IT[k].l:k,IL=k=>IT[k]?IT[k].l:k;
+const RT={n:0,t:0,r:0};
 
 function keyFor(ag,v,T){const h=it=>ag.inv.some(INVL(it));
  if(v==='pescar'&&h('lanca'))return'pescar_lanca|'+T;
@@ -1129,7 +1130,7 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.que
 
 /* ============ CONFIGURAÇÕES ============ */
 const SET={brain:{aurora:'auto',max:'auto'},bv:3,gKey:'',gModel:'gemini-flash-latest',qKey:'',qModel:'llama-3.3-70b-versatile',iv:9,eco:false,speed:1};
-const SPEEDS=[1,2,5,10];
+const SPEEDS=[1,2,5,10,25,50,100];
 const spd=()=>{const v=VIEW?NV.vsp:SET.speed;return SPEEDS.includes(v)?v:1};
 const BRN=[['auto','AUTO'],['proprio','PRÓPRIO'],['gemini','GEMINI'],['groq','GROQ']];
 function syncCfg(){[['brA','aurora'],['brB','max']].forEach(([id,ag])=>{const el=$(id);el.innerHTML='';BRN.forEach(([k,l])=>{const b=document.createElement('button');b.className='btn'+(SET.brain[ag]===k?' on':'');b.textContent=l;b.onclick=()=>{SET.brain[ag]=k;syncCfg();save()};el.appendChild(b)})});
@@ -1280,7 +1281,7 @@ function viewStep(t){
 
 /* ============ VELOCIDADE ============ */
 const velTxt=v=>v===1?'1 dia lá dentro dura 12 minutos.':`1 dia lá dentro dura ${{2:'6 minutos',5:'2 minutos e meio',10:'1 minuto e 12 segundos'}[v]}.`;
-function velUI(){const v=spd(),b=$('vel');b.textContent=(v===1?'▶ ':'⏩ ')+v+'x';b.classList.toggle('fast',v>1);
+function velUI(){const v=spd(),b=$('vel');const real=(!VIEW&&v>10&&typeof RT!=='undefined'&&RT.r&&RT.r<v*.8)?Math.max(1,Math.round(RT.r)):0;b.textContent=(v===1?'▶ ':'⏩ ')+v+'x'+(real?' · real '+real+'x':'');b.classList.toggle('fast',v>1);
  const r=$('velR');if(r&&!r.childNodes.length)SPEEDS.forEach(k=>{const e=document.createElement('button');e.className='btn';e.style.flex='1';e.textContent=k===1?'NORMAL':k+'x';e.dataset.v=k;e.onclick=()=>setVel(k);r.appendChild(e)});
  if(r)r.childNodes.forEach(e=>e.classList&&e.classList.toggle('on',+e.dataset.v===v));
  const h=$('velH');if(h)h.textContent=VIEW?`Quem escolhe é o tablet. Agora: ${v===1?'normal':v+'x'}. ${velTxt(v)}`:`${velTxt(v)} Mais rápido não muda o que eles aprendem, só o tempo que você espera.${(SET.brain.aurora!=='proprio'||SET.brain.max!=='proprio')?' Com Gemini ou Groq a IA de fora continua no mesmo ritmo pra não estourar o limite grátis; enquanto ela pensa, o cérebro próprio vai fazendo.':''}`}
@@ -1885,8 +1886,10 @@ if(!store)toast('⚠ este lugar não deixa salvar: a memória some ao fechar');
 window.GLOBO={get FOC(){return FOC},focus,get AGS(){return AGS},W,G,BR,FAM,cam,render,cmd:cmd2d};
 window.__globo={__ev:s=>eval(s),G,W,BR,FAM,PERS,RCP,babyTick,famTick,newKid,stage,teach,eraCheck,ensureSources,personFrame,get AGS(){return AGS},SET,NV,worldTick,agentTick,decide,runCode,genWorld,bring,snapshot,load,save,islandSave,brainFrom,freshStart,closeWelcome,showWelcome,get PAUSE(){return PAUSE},season,weather,temp,zoneOf,perc,facts,KEY,IKEY,keyFor,acao,record,nvParse,applyFull,render,cam,tapAt,focus};
 let nextTick=performance.now()+400,lastF=0,lastUI=0,lastSave=0,lastMem=0;
+
 function frame(t){requestAnimationFrame(frame);
- let n=0;if(VIEW)viewStep(t);else if(!PAUSE){const sp=spd(),stp=TICK/sp,cap=Math.max(3,sp*2);while(t>=nextTick&&n<cap){worldTick();for(const a of AGS)agentTick(a);if(NV.dono)nvSample();nextTick+=stp;n++}if(t-nextTick>5000)nextTick=t+stp}
+ let n=0;if(VIEW)viewStep(t);else if(!PAUSE){const sp=spd(),stp=TICK/sp,cap=Math.max(3,sp*2),t0=performance.now();while(t>=nextTick&&n<cap&&(n<1||performance.now()-t0<26)){worldTick();for(const a of AGS)agentTick(a);if(NV.dono)nvSample();nextTick+=stp;n++}if(t-nextTick>stp*4&&sp>10)nextTick=t-stp;if(t-nextTick>5000)nextTick=t+stp;RT.n+=n}
+ if(t-RT.t>=2000){RT.r=RT.n*TICK/(t-RT.t);RT.n=0;RT.t=t;velUI()}
  if(NV.dono&&t>=NV.nextPush)nvPush(t);if(t-NV.lastBadge>1000){NV.lastBadge=t;nvBadge()}
  const minDt=SET.eco?66:33;if(t-lastF<minDt)return;const dt=t-lastF;lastF=t;
  edStep(Math.min(dt,200));
