@@ -319,6 +319,7 @@ const verbsFor=T=>LIQ.has(T)?['beber','pescar','pegar']:PLANT.has(T)?['pegar','s
 const EM={o:'no',a:'na',os:'nos',as:'nas'},DE={o:'do',a:'da',os:'dos',as:'das'};
 const L=T=>TI[T]?TI[T].l:T,A=T=>TI[T]?TI[T].a+' '+TI[T].l:T,IA=k=>IT[k]?IT[k].a+' '+IT[k].l:k,IL=k=>IT[k]?IT[k].l:k;
 const RT={n:0,t:0,r:0};
+const CATCH={on:false};
 
 function keyFor(ag,v,T){const h=it=>ag.inv.some(INVL(it));
  if(v==='pescar'&&h('lanca'))return'pescar_lanca|'+T;
@@ -919,7 +920,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+
 function apiFill(p){const a=API[p],L=apiLim(p),cap=Math.max(6,Math.round(L.day*.15)),now=Date.now();if(a.tok==null){a.tok=cap;a.t=now}
  a.tok=Math.min(cap,a.tok+Math.max(0,now-a.t)*L.day/86400000);a.t=now;if(a.nd!==today()){a.nd=today();a.n=0}return cap}
 function apiFree(p){if(!hasKey(p))return false;const a=API[p];apiFill(p);const now=Date.now();return now>=a.pause&&a.tok>=1&&now-a.last>=60000/apiLim(p).rpm}
-function pickProv(ag){const m=SET.brain[ag.id];const L=m==='auto'?['groq','gemini']:m==='gemini'||m==='groq'?[m]:[];
+function pickProv(ag){if(CATCH.on)return null;const m=SET.brain[ag.id];const L=m==='auto'?['groq','gemini']:m==='gemini'||m==='groq'?[m]:[];
  const ok=L.filter(apiFree);if(!ok.length)return null;ok.sort((x,y)=>API[y].tok/apiFill(y)-API[x].tok/apiFill(x));return ok[0]}
 function untilPTMidnight(){try{const f=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'numeric',second:'numeric',hourCycle:'h23'}).formatToParts(new Date());const g=k=>+(f.find(x=>x.type===k)||{}).value||0;
  return Math.max(60000,(86400-(g('hour')*3600+g('minute')*60+g('second')))*1000+60000)}catch(e){return 6*3600000}}
@@ -1053,7 +1054,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&FOC)focus(null);if(e.key==='
 /* ============ SALVAR ============ */
 let LOCK=false;
 function snapshot(){const ag=AGS.map(a=>({id:a.id,x:a.x,y:a.y,vida:a.vida,comida:a.comida,agua:a.agua,descanso:a.descanso,inv:a.inv,alive:a.alive,born:a.born,think:a.think,dir:a.dir,veste:a.veste||null,vesteDur:a.vesteDur||0,lnNo:a.lnNo,edN:a.edN||0,edLines:(a.edLines||[]).slice(-60),preg:a.preg||null}));
- const S=Object.assign({},SET);delete S.gKey;delete S.qKey;return{v:1,seed:G.seed,tick:G.tick,BR,SET:S,ag,obj:W.obj,resp:W.resp,fam:famPack()}}
+ const S=Object.assign({},SET);delete S.gKey;delete S.qKey;return{v:1,at:Date.now(),seed:G.seed,tick:G.tick,BR,SET:S,ag,obj:W.obj,resp:W.resp,fam:famPack()}}
 function save(){if(!store||VIEW||LOCK||PAUSE)return;try{const d=snapshot();d.SET=SET;const s=JSON.stringify(d);try{store.setItem(KEY,s)}catch(e){store.removeItem(KEY+'.antes');store.setItem(KEY,s)}}catch(e){if(!save.w){save.w=1;toast('⚠ a memória do navegador encheu: baixa um backup no ⚙ pra não perder nada')}}}
 function load(){if(!store)return null;try{const d=JSON.parse(store.getItem(KEY)||'null');if(!d||d.v!==1)return null;return d}catch(e){return null}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
@@ -1453,7 +1454,7 @@ function invLoad(v){if(!v||typeof v!=='object')return;INV.list=[];const L=Array.
  for(const d of L)if(invReg(d))INV.list.push({id:d.id,name:INVD[d.id].name,emo:IEMO[d.id],faz:d.faz,pair:INVD[d.id].pair.split('+'),by:String(d.by||'').slice(0,20),day:+d.day||0});
  if(v.asked&&typeof v.asked==='object')for(const k in v.asked)if(/^[a-z_0-9]+\+[a-z_0-9]+$/.test(k))INV.asked[k]=1}
 function invTry(ag,pair){try{
- if((typeof VIEW!=='undefined'&&VIEW)||INV.busy||!ag||!ag.alive||INV.list.length>=INVCAP)return;
+ if((typeof VIEW!=='undefined'&&VIEW)||CATCH.on||INV.busy||!ag||!ag.alive||INV.list.length>=INVCAP)return;
  const pk=pair.slice().sort().join('+');if(INV.asked[pk]||RCP[pk])return;
  if(ag.p.kid&&stage(ag)==='bebe')return;
  if(!hasKey('groq')||!apiFree('groq'))return;
@@ -1884,11 +1885,28 @@ eraUI();famUI();syncCfg();updCards();nvStart();velUI();
 if(!D0&&!VIEW)showWelcome();
 if(!store)toast('⚠ este lugar não deixa salvar: a memória some ao fechar');
 window.GLOBO={get FOC(){return FOC},focus,get AGS(){return AGS},W,G,BR,FAM,cam,render,cmd:cmd2d};
-window.__globo={__ev:s=>eval(s),G,W,BR,FAM,PERS,RCP,babyTick,famTick,newKid,stage,teach,eraCheck,ensureSources,personFrame,get AGS(){return AGS},SET,NV,worldTick,agentTick,decide,runCode,genWorld,bring,snapshot,load,save,islandSave,brainFrom,freshStart,closeWelcome,showWelcome,get PAUSE(){return PAUSE},season,weather,temp,zoneOf,perc,facts,KEY,IKEY,keyFor,acao,record,nvParse,applyFull,render,cam,tapAt,focus};
+window.__globo={__ev:s=>eval(s),catchUp:(...a)=>catchUp(...a),G,W,BR,FAM,PERS,RCP,babyTick,famTick,newKid,stage,teach,eraCheck,ensureSources,personFrame,get AGS(){return AGS},SET,NV,worldTick,agentTick,decide,runCode,genWorld,bring,snapshot,load,save,islandSave,brainFrom,freshStart,closeWelcome,showWelcome,get PAUSE(){return PAUSE},season,weather,temp,zoneOf,perc,facts,KEY,IKEY,keyFor,acao,record,nvParse,applyFull,render,cam,tapAt,focus};
+
+/* ---- recuperar o tempo que a página ficou fechada ---- */
+function catchUp(ms){if(VIEW||PAUSE||CATCH.on||!(ms>TICK*4))return;const sp=spd(),want=Math.min(Math.floor(ms/TICK*sp),400000);if(want<5)return;
+ CATCH.on=true;const d0=dayN(),T0=performance.now();let done=0;
+ let el=$('catchUp');if(!el){el=document.createElement('div');el.id='catchUp';el.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;background:rgba(10,16,30,.92);border:1px solid #3a4a6a;border-radius:14px;padding:16px 20px;color:#e8eefc;font:600 14px system-ui;text-align:center;max-width:80vw;box-shadow:0 8px 30px rgba(0,0,0,.5)';document.body.appendChild(el)}
+ el.style.display='';const fmt=x=>x>=3600000?Math.round(x/3600000)+'h':Math.max(1,Math.round(x/60000))+' min';
+ function step(){const t1=performance.now();try{while(done<want&&performance.now()-t1<45){worldTick();for(const a of AGS)agentTick(a);done++}}catch(e){done=want}
+  el.innerHTML=`⏳ O mundo continuou enquanto a página tava fechada (${fmt(ms)})<br><span style="font-weight:400;opacity:.8">dia ${d0} → dia ${dayN()}</span>`;
+  if(done<want&&performance.now()-T0<60000)setTimeout(step,0);else finish()}
+ function finish(){CATCH.on=false;nextTick=performance.now()+TICK/sp;el.style.display='none';for(const a of AGS){a.px=a.x;a.py=a.y;a.miniDirty=true}
+  const d1=dayN();toast(done>=want?`⏳ passaram ${d1-d0} dia${d1-d0===1?'':'s'} lá dentro enquanto tu tava fora`:`⏳ recuperei ${d1-d0} dia${d1-d0===1?'':'s'}; o resto do tempo fechado ficou pra trás`,'#ffe7a0');
+  eraUI();famUI();updCards();dirty.mem=dirty.dia=true;save()}
+ setTimeout(step,30)}
+let hidAt=0;
+document.addEventListener('visibilitychange',()=>{if(VIEW)return;if(document.hidden){hidAt=Date.now();save()}else if(hidAt){const gap=Date.now()-hidAt;hidAt=0;catchUp(gap)}});
+window.addEventListener('pagehide',()=>{if(!VIEW)save()});
+if(D0&&typeof D0.at==='number'&&!VIEW){const gap=Date.now()-D0.at;if(gap>0&&gap<400*86400000)setTimeout(()=>catchUp(gap),700)}
 let nextTick=performance.now()+400,lastF=0,lastUI=0,lastSave=0,lastMem=0;
 
 function frame(t){requestAnimationFrame(frame);
- let n=0;if(VIEW)viewStep(t);else if(!PAUSE){const sp=spd(),stp=TICK/sp,cap=Math.max(3,sp*2),t0=performance.now();while(t>=nextTick&&n<cap&&(n<1||performance.now()-t0<26)){worldTick();for(const a of AGS)agentTick(a);if(NV.dono)nvSample();nextTick+=stp;n++}if(t-nextTick>stp*4&&sp>10)nextTick=t-stp;if(t-nextTick>5000)nextTick=t+stp;RT.n+=n}
+ let n=0;if(VIEW)viewStep(t);else if(!PAUSE&&!CATCH.on){const sp=spd(),stp=TICK/sp,cap=Math.max(3,sp*2),t0=performance.now();while(t>=nextTick&&n<cap&&(n<1||performance.now()-t0<26)){worldTick();for(const a of AGS)agentTick(a);if(NV.dono)nvSample();nextTick+=stp;n++}if(t-nextTick>stp*4&&sp>10)nextTick=t-stp;if(t-nextTick>5000)nextTick=t+stp;RT.n+=n}
  if(t-RT.t>=2000){RT.r=RT.n*TICK/(t-RT.t);RT.n=0;RT.t=t;velUI()}
  if(NV.dono&&t>=NV.nextPush)nvPush(t);if(t-NV.lastBadge>1000){NV.lastBadge=t;nvBadge()}
  const minDt=SET.eco?66:33;if(t-lastF<minDt)return;const dt=t-lastF;lastF=t;
